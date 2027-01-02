@@ -12,7 +12,7 @@ views '5. Photos and safety' {
         description 'The photo\'s pending status is the durable marker'
       }
 
-    // source: src/modules/feed/functions.ts uploadPhotoAction, requireUserId; src/modules/feed/entries/photos.ts uploadPhoto, ownEntry, uploadPhotoAnswer, isSaidInTheRow, idempotencyKey; src/modules/api/photos.ts addKitPhoto; src/modules/api/photo-refusals.ts photoProblem; src/modules/ops/create-keys/create-keys.ts keyedTarget; src/lib/photo-refusal.ts headerRefusal; src/lib/photo-pipeline.ts photoRefusal; src/modules/ops/limits/rate-limit.ts claimLimit; src/lib/photo-constraints.ts PHOTO_UPLOADS_PER_DAY (50), photoLimitReached; src/modules/feed/attach/components/AttachKit.tsx NOT_SENT
+    // source: src/modules/feed/functions.ts uploadPhotoAction, requireUserId; src/modules/feed/entries/photos.ts uploadPhoto, ownEntry, uploadPhotoAnswer, photoUploadFrom, idempotencyKey; src/modules/api/photos.ts addKitPhoto; src/modules/api/photo-refusals.ts photoProblem; src/modules/ops/create-keys/create-keys.ts keyedTarget; src/lib/photo-refusal.ts headerRefusal; src/lib/photo-pipeline.ts photoRefusal; src/modules/ops/limits/rate-limit.ts claimLimit; src/lib/photo-constraints.ts PHOTO_UPLOADS_PER_DAY (50), photoLimitReached; src/modules/feed/attach/components/AttachKit.tsx NOT_SENT; src/modules/feed/entries/components/OwnPhotos.tsx useAddedPhoto
     runner -> cf.app.feed.photoUpload 'adds a photo to a kit, with an idempotency key' {
       notes '''
         **Guard: the idempotency key.** A repeat answers the photo the first one stored, and takes no second place in the kit. The key has its own row, which outlives the photo, so a repeat after Delete photo puts nothing back.
@@ -21,7 +21,7 @@ views '5. Photos and safety' {
 
         **Bounded.** The type, the size and the pixel count are read from the header before anything decodes the file. Each upload then counts one of the runner\'s 50 photo uploads a day, kit and garment alike, as a write of its own: after the repeat check, and before anything is stored. So a retry of a photo already stored is not counted again, and a retry of an upload that failed after the count is.
 
-        Two refusals reach the photo row in their own words: the day\'s 50 are used up, or the runner\'s last 10 photos are still being checked. Every other refusal shows the row\'s Not sent line.
+        The photo is added as the kit is saved, or later from the run\'s own page. A refusal comes back as its reason in words: the day\'s 50 are used up, the runner\'s last 10 photos are still being checked, the kit is full, or the file is one we don\'t take. An upload that got no answer can be sent again, under the same key.
 
         The app\'s upload (`POST /v1/kits/{kitId}/photos`) takes the same path from here, and answers each refusal with a code of its own.
       '''

@@ -59,6 +59,7 @@ import {
   publiclyVisibleEntry,
   publicPhoto,
 } from "../../safety/rules";
+import { isAwaitingScreening } from "../../safety/screening";
 import { requireOwned, requireOwner } from "../../../lib/sql/owned";
 import { allowedLinksOf, typeWordOf } from "../../closet";
 import { captureException } from "../../ops/sentry";
@@ -884,6 +885,11 @@ export interface EntryDetail extends EntryRunFields {
   createdAt: number;
   items: EntryDetailItem[];
   photoKeys: string[];
+  /**
+   * The keys above that screening has not answered for yet (Round 74 ·
+   * 441): the author's only, and nothing for anyone else.
+   */
+  photosBeingChecked: string[] | undefined;
   tags: string[];
   usefulCount: number;
   conditions: Conditions | undefined;
@@ -1051,6 +1057,11 @@ export async function getEntryDetail(
       };
     }),
     photoKeys: photos.map((p) => p.photoKey),
+    photosBeingChecked: isOwner
+      ? photos
+          .filter((p) => isAwaitingScreening(p.screenStatus))
+          .map((p) => p.photoKey)
+      : undefined,
     tags: tags.map((t) => t.tag),
     usefulCount: usefulRows.length,
     conditions: observations.get(run.id),

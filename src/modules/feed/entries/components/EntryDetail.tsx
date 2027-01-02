@@ -33,8 +33,9 @@ import { Handle, handleText } from "../../following/components/Handle";
 import { HIDDEN_WHILE_WE_CHECK } from "./UnderReview";
 import { OwnerAudience } from "./OwnerAudience";
 import { ReportFoot } from "../../following/components/ReportFoot";
+import { OwnPhotos } from "./OwnPhotos";
+import type { OwnPhotosProps } from "./OwnPhotos";
 import { PhotoPager } from "./PhotoPager";
-import type { DeletePhotoProps } from "./RetractEntry";
 import { UsefulButton } from "./UsefulButton";
 import type { SetUsefulFn } from "./useful-reaction";
 import { BackToFeed } from "../../following/components/BackToFeed";
@@ -77,7 +78,12 @@ export interface EntryDetailProps {
   /**
   Each photo's delete, on the photo, for the owner only (round 27 #26).
   */
-  deletePhoto: DeletePhotoProps["deletePhoto"];
+  deletePhoto: OwnPhotosProps["deletePhoto"];
+  /**
+  Add photo's upload and its blur, for the owner only (Round 74 · 441).
+  */
+  uploadPhoto: OwnPhotosProps["uploadPhoto"];
+  renderPhotoStep: OwnPhotosProps["renderPhotoStep"];
   setUseful: SetUsefulFn;
   /**
    * W1's report control, composed by the route so this screen knows nothing
@@ -116,7 +122,6 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
     units,
     reportAffordance,
     noticeBand: NoticeBand,
-    deletePhoto,
   } = props;
   // `entry.id` rather than an `entryId` prop beside it: two sources for one
   // fact is how a route comes to disagree with itself.
@@ -190,14 +195,23 @@ export function EntryDetail(props: Readonly<EntryDetailProps>) {
         />
       ) : undefined}
 
-      <PhotoPager
-        photoKeys={entry.photoKeys}
-        deletePhoto={isOwn ? deletePhoto : undefined}
-        onPhotoDeleted={() => {
-          setStatus(PHOTO_DELETED);
-        }}
-        onNoneLeft={heading.restore}
-      />
+      {isOwn ? (
+        <OwnPhotos
+          key={entryId}
+          entry={entry}
+          deletePhoto={props.deletePhoto}
+          onPhotoDeleted={() => {
+            setStatus(PHOTO_DELETED);
+          }}
+          onNoneLeft={heading.restore}
+          uploadPhoto={props.uploadPhoto}
+          renderPhotoStep={props.renderPhotoStep}
+          status={status}
+          onStatus={setStatus}
+        />
+      ) : (
+        <PhotoPager photoKeys={entry.photoKeys} deletePhoto={undefined} />
+      )}
 
       <RunStrip entry={entry} units={units} showBadge={!isAsking} />
 

@@ -10492,6 +10492,16 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000
+              },
+              "photosBeingChecked": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 120,
+                  "format": "starts_with",
+                  "pattern": "^\\/v1\\/kits\\/.*"
+                }
               }
             },
             "required": [

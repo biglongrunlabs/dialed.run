@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { PagerArrows, pagerKeys, ScrollRegion } from "../../../../ui";
+import {
+  Bracketed,
+  PagerArrows,
+  pagerKeys,
+  ScrollRegion,
+} from "../../../../ui";
 
 import { PhotoCounter, PhotoSlot } from "./PhotoSlot";
 import { DeletePhoto } from "./RetractEntry";
@@ -32,12 +37,25 @@ function nearestPage(row: HTMLElement): number {
 
 export function PhotoPager({
   photoKeys,
+  beingChecked = [],
+  sendingSrc,
   deletePhoto,
   onPhotoDeleted,
   onNoneLeft,
   srcOf = (key) => `/feed/photo/${key}`,
 }: Readonly<{
   photoKeys: readonly string[];
+  /**
+   * Of those, the ones screening has not answered for, tagged
+   * `[CHECKING]`: D's owner's only (Round 74 · 441).
+   */
+  beingChecked?: readonly string[] | undefined;
+  /**
+   * A photo not on the run yet, drawn last from the runner's own bytes:
+   * it is sending, or it did not go. The row moves to it as it arrives,
+   * and it has no delete, since there is nothing to delete.
+   */
+  sendingSrc?: string | undefined;
   deletePhoto: DeletePhotoProps["deletePhoto"] | undefined;
   /**
   Once an owner's photo is gone: D says so in its own region (#1633 A3).
@@ -55,7 +73,7 @@ export function PhotoPager({
   // Set by a press or a key, so only a turn the runner asked for moves the
   // row: a swipe already has the row where it is.
   const isTurningRef = useRef(false);
-  const count = photoKeys.length;
+  const count = photoKeys.length + (sendingSrc === undefined ? 0 : 1);
   const focusAfterDelete = useFocusAfterDelete(photoKeys, groupRef, onNoneLeft);
 
   function show(page: number): void {
@@ -88,6 +106,17 @@ export function PhotoPager({
       group.removeEventListener("keydown", onKey);
     };
   });
+
+  // To the photo being sent, once, as it arrives: the runner may turn away
+  // from it while it goes, and one deleted meanwhile must not pull them back.
+  const arrivedRef = useRef<string>(undefined);
+  useEffect(() => {
+    if (sendingSrc === arrivedRef.current) return;
+    arrivedRef.current = sendingSrc;
+    if (sendingSrc === undefined) return;
+    isTurningRef.current = true;
+    setIndex(photoKeys.length);
+  }, [sendingSrc, photoKeys.length]);
 
   if (count === 0) return;
 
@@ -128,11 +157,7 @@ export function PhotoPager({
       >
         <ul role="list" className="m-0 flex list-none gap-2 p-0">
           {photoKeys.map((key, page) => (
-            <li
-              key={key}
-              ref={scrollWhenShown(page)}
-              className="w-full shrink-0 snap-start desk:flex desk:h-140 desk:justify-center desk:rounded-card desk:bg-photo"
-            >
+            <li key={key} ref={scrollWhenShown(page)} className={PAGE_CLASS}>
               <PhotoSlot
                 src={srcOf(key)}
                 // Each photo says its place, so a list item is not empty
@@ -141,7 +166,7 @@ export function PhotoPager({
                 alt={`Photo ${String(page + 1)} of ${String(count)}`}
                 shape="portrait"
                 part="photo-slot"
-                className="w-full desk:h-full desk:w-auto"
+                className={SLOT_CLASS}
                 overlay={<PhotoCounter index={page} count={count} isListed />}
               >
                 {deletePhoto === undefined ? undefined : (
@@ -155,12 +180,54 @@ export function PhotoPager({
                     }}
                   />
                 )}
+                {beingChecked.includes(key) ? <CheckingTag /> : undefined}
               </PhotoSlot>
             </li>
           ))}
+          {sendingSrc === undefined ? undefined : (
+            <li
+              key={sendingSrc}
+              ref={scrollWhenShown(photoKeys.length)}
+              className={PAGE_CLASS}
+            >
+              <PhotoSlot
+                src={sendingSrc}
+                alt={`Photo ${String(count)} of ${String(count)}`}
+                shape="portrait"
+                part="photo-slot"
+                className={SLOT_CLASS}
+                overlay={
+                  <PhotoCounter
+                    index={photoKeys.length}
+                    count={count}
+                    isListed
+                  />
+                }
+              />
+            </li>
+          )}
         </ul>
       </ScrollRegion>
     </div>
+  );
+}
+
+const PAGE_CLASS =
+  "w-full shrink-0 snap-start desk:flex desk:h-140 desk:justify-center desk:rounded-card desk:bg-photo";
+
+const SLOT_CLASS = "w-full desk:h-full desk:w-auto";
+
+/**
+The runner's own mark that screening has not answered: the counter's pill, in the other corner.
+*/
+function CheckingTag() {
+  return (
+    <span
+      data-part="photo-checking"
+      className="absolute bottom-3 left-3 flex rounded-pill bg-ground px-2 py-1 text-ink"
+    >
+      <Bracketed step="xs">Checking</Bracketed>
+    </span>
   );
 }
 

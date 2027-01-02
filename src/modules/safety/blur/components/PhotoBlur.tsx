@@ -1,5 +1,5 @@
 import type { Dispatch, JSX, SetStateAction } from "react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 
 import { newUlid } from "../../../../lib/ids";
 import {
@@ -124,6 +124,7 @@ export function PhotoBlur({
   onReady,
   onCancel,
   onAnnounce,
+  note,
   pipeline = browserPipeline,
   storage,
 }: Readonly<{
@@ -144,6 +145,12 @@ export function PhotoBlur({
    * private one.
    */
   onAnnounce?: ((sentence: string) => void) | undefined;
+  /**
+   * The host's sentence above Use this photo: who will see it (Round 74 ·
+   * 441). It is that button's description too, so a runner who tabs
+   * straight there hears it.
+   */
+  note?: string | undefined;
   pipeline?: BlurPipeline;
   /**
   Injected in tests; production reads `localStorage`.
@@ -173,6 +180,7 @@ export function PhotoBlur({
   */
   const [pickProblem, setPickProblem] = useState<string>();
   const { said, announce } = useSaid(onAnnounce);
+  const noteId = useId();
 
   return (
     <div
@@ -208,17 +216,25 @@ export function PhotoBlur({
         storage={storage}
       />
       {failure === undefined ? (
-        <button
-          type="button"
-          data-part="primary-action"
-          {...inFlight(prepared === undefined)}
-          onClick={() => {
-            if (prepared !== undefined) onReady(prepared);
-          }}
-          className={`target ${INK_PILL}`}
-        >
-          Use this photo
-        </button>
+        <>
+          {note === undefined ? undefined : (
+            <p id={noteId} className="m-0 text-body font-semibold text-ink">
+              {note}
+            </p>
+          )}
+          <button
+            type="button"
+            data-part="primary-action"
+            {...inFlight(prepared === undefined)}
+            aria-describedby={note === undefined ? undefined : noteId}
+            onClick={() => {
+              if (prepared !== undefined) onReady(prepared);
+            }}
+            className={`target ${INK_PILL}`}
+          >
+            Use this photo
+          </button>
+        </>
       ) : undefined}
       {/* The picker's own input inside its label, as the well's Replace
           is (`ui/FileWell`): pressing it opens the picker with no script,
@@ -771,11 +787,18 @@ function blurFieldProps(name: string) {
  * W3's step in the shape every photo screen's slot takes (`ui/PhotoStep`), so
  * a route hands it straight in.
  */
-export const photoBlurStep: PhotoStep = (file, onReady, announce, cancel) => (
+export const photoBlurStep: PhotoStep = (
+  file,
+  onReady,
+  announce,
+  cancel,
+  note,
+) => (
   <PhotoBlur
     file={file}
     onReady={onReady}
     onCancel={cancel}
     onAnnounce={announce}
+    note={note}
   />
 );

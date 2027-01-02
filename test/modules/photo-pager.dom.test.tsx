@@ -108,6 +108,73 @@ describe("PhotoPager", () => {
     }
   });
 
+  it("tags only the photos still being checked, in the words' own corner", () => {
+    render(
+      <PhotoPager
+        photoKeys={KEYS}
+        beingChecked={["user/01/b.jpg"]}
+        deletePhoto={undefined}
+      />,
+    );
+    const tags = pager().querySelectorAll('[data-part="photo-checking"]');
+    expect(tags).toHaveLength(1);
+    expect(items()[1]).toContainElement(tags[0] as HTMLElement);
+    expect(tags[0]).toHaveTextContent("Checking");
+  });
+
+  it("draws the photo being sent last, with no delete, and turns to it once", () => {
+    const { pages, options } = scrolled();
+    const own = (sendingSrc: string | undefined, keys = KEYS) => (
+      <PhotoPager
+        photoKeys={keys}
+        sendingSrc={sendingSrc}
+        deletePhoto={() => Promise.resolve()}
+      />
+    );
+    const { rerender } = render(own(undefined));
+    expect(pages).toStrictEqual([]);
+
+    rerender(own("blob:new"));
+    const last = items()[3];
+    if (last === undefined) throw new Error("no fourth photo");
+    expect(within(last).getByRole("img")).toHaveAttribute("src", "blob:new");
+    expect(within(last).getByRole("img")).toHaveAccessibleName("Photo 4 of 4");
+    expect(within(last).getByText("4 / 4")).toBeVisible();
+    expect(within(last).queryByRole("button")).toBeNull();
+    expect(last.querySelector('[data-part="photo-slot"]')).toHaveClass(
+      "w-full",
+      "desk:h-full",
+    );
+    expect(last).toHaveClass("snap-start", "w-full");
+    expect(pages).toStrictEqual([3]);
+    expect(options).toStrictEqual([{ block: "nearest", inline: "start" }]);
+    expect(nextButton()).toBeNull();
+
+    // Turned away from while it goes, it does not pull the runner back,
+    // even as another photo leaves.
+    fireEvent.click(previousButton() ?? document.body);
+    expect(pages).toStrictEqual([3, 2]);
+    rerender(own("blob:new", KEYS.slice(1)));
+    expect(pages).toStrictEqual([3, 2]);
+
+    // A second photo is turned to as the first was.
+    rerender(own(undefined, KEYS.slice(1)));
+    rerender(own("blob:second", KEYS.slice(1)));
+    expect(pages.at(-1)).toBe(2);
+    expect(items()).toHaveLength(3);
+  });
+
+  it("is there for a run's first photo while it is sent", () => {
+    render(
+      <PhotoPager
+        photoKeys={[]}
+        sendingSrc="blob:first"
+        deletePhoto={undefined}
+      />,
+    );
+    expect(items()).toHaveLength(1);
+  });
+
   it("serves from the caller's place when told to", () => {
     render(
       <PhotoPager

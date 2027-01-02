@@ -65,7 +65,7 @@ views '2. A runner logs a run' {
     // source: src/modules/feed/functions.ts uploadPhotoAction; src/modules/feed/entries/photos.ts uploadPhoto
     cf.app.feed.entries -> cf.app.safety.screening 'checks any photo they add' {
       notes '''
-        Photos are optional. Each is screened before anyone but the runner can see it.
+        Photos are optional, and can be added later from the run\'s own page. Each is screened before anyone but the runner can see it.
       '''
       navigateTo screeningStory
     }

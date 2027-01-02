@@ -872,7 +872,8 @@ describe("photoBlurStep", () => {
     const announce = vi.fn();
     const cancel = vi.fn();
 
-    const step = photoBlurStep(file, onReady, announce, cancel);
+    const note = "Runners see it.";
+    const step = photoBlurStep(file, onReady, announce, cancel, note);
 
     if (!isValidElement(step)) throw new Error("not an element");
     expect(step.type).toBe(PhotoBlur);
@@ -881,7 +882,37 @@ describe("photoBlurStep", () => {
       onReady,
       onCancel: cancel,
       onAnnounce: announce,
+      note,
     });
+  });
+});
+
+function blurWith(note?: string) {
+  return render(
+    <PhotoBlur
+      file={PHOTO}
+      onReady={vi.fn()}
+      onCancel={noop}
+      note={note}
+      pipeline={fakePipeline().pipeline}
+    />,
+  );
+}
+
+describe("the host's note (Round 74 · 441)", () => {
+  it("says who will see the photo above Use this photo, and with it", () => {
+    blurWith("Runners see it.");
+    const note = screen.getByText("Runners see it.");
+    const use = screen.getByRole("button", { name: "Use this photo" });
+    expect(note.nextElementSibling).toBe(use);
+    expect(use).toHaveAccessibleDescription("Runners see it.");
+  });
+
+  it("draws and describes nothing without one", () => {
+    blurWith();
+    const use = screen.getByRole("button", { name: "Use this photo" });
+    expect(use).not.toHaveAttribute("aria-describedby");
+    expect(use.previousElementSibling?.tagName).not.toBe("P");
   });
 });
 

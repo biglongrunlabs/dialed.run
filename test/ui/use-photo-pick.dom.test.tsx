@@ -80,6 +80,48 @@ function openAndSay(): void {
   );
 }
 
+function Noted({ note }: Readonly<{ note?: string }>): JSX.Element {
+  const pick = usePhotoPick({
+    renderPhotoStep: (
+      _file,
+      _onReady,
+      _announce,
+      _cancel,
+      said = "No note",
+    ) => <p>{said}</p>,
+    onReady: () => {
+      // Nothing is kept here: the step only draws its note.
+    },
+    note,
+  });
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          pick.pick(blurred);
+        }}
+      >
+        Pick
+      </button>
+      {pick.step(() => {
+        // Nothing is said here either.
+      })}
+    </>
+  );
+}
+
+describe("usePhotoPick: the host's note", () => {
+  it.each([
+    ["Runners see it.", "Runners see it."],
+    [undefined, "No note"],
+  ])("hands the step %j", (note, drawn) => {
+    render(<Noted {...(note === undefined ? {} : { note })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pick" }));
+    expect(screen.getByText(drawn)).toBeInTheDocument();
+  });
+});
+
 describe("usePhotoPick: W3's sentence ends with W3 (#1117)", () => {
   it("clears the status on Use this photo", () => {
     render(<Host />);

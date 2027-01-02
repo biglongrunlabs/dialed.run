@@ -241,7 +241,7 @@ describe("entry photos: the rules, and what they say", () => {
         contentType: "image/gif",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(/unsupported photo type/);
+    ).rejects.toThrow(/Photos must be JPG, PNG or WebP/);
 
     await expect(
       uploadPhoto({
@@ -267,7 +267,7 @@ describe("entry photos: the rules, and what they say", () => {
         contentType: "image/jpeg",
         bytes: overTheCap,
       }),
-    ).rejects.toThrow(/too large/);
+    ).rejects.toThrow("That photo is over 10 MB. Pick a smaller one.");
 
     // A real JPEG, padded out after its end marker to exactly the cap: the
     // bytes must decode now that every photo is re-encoded.
@@ -304,9 +304,7 @@ describe("entry photos: the rules, and what they say", () => {
         contentType: "image/jpeg",
         bytes: JPEG_BYTES,
       }),
-    ).rejects.toThrow(
-      new RegExp(`at most ${String(MAX_PHOTOS_PER_ENTRY)} photos`),
-    );
+    ).rejects.toThrow("This kit already has 4 photos, the most it can hold.");
   });
 
   it("stores every photo as a JPEG, whatever type it was uploaded as", async () => {
@@ -521,6 +519,15 @@ function refusalFor(input: unknown) {
   throw new Error("nothing was refused");
 }
 
+/**
+What a whole form with a photo of this many bytes comes to.
+*/
+function uploadOf(bytes: number) {
+  const photo = jpeg(bytes);
+  const [entryId, idempotencyKey] = [newUlid(), newUlid()];
+  return photoUploadFrom(formWith({ entryId, photo, idempotencyKey }));
+}
+
 describe("photoUploadFrom", () => {
   it("says why it refused a part it cannot take", () => {
     const entryId = newUlid();
@@ -534,9 +541,10 @@ describe("photoUploadFrom", () => {
       sentence: "no photo in upload",
       refusal: { reason: "unreadable" },
     });
-    expect(refusalFor(tooLarge)).toStrictEqual({
-      sentence: "photo too large",
-      refusal: { reason: "too-large" },
+    // An answer, not a throw: its runner can pick another.
+    expect(photoUploadFrom(tooLarge)).toStrictEqual({
+      refusal: "That photo is over 10 MB. Pick a smaller one.",
+      refused: { reason: "too-large" },
     });
   });
 
@@ -548,6 +556,7 @@ describe("photoUploadFrom", () => {
       formWith({ entryId, photo: jpeg(), idempotencyKey }),
     );
 
+    if ("refused" in upload) throw new Error(upload.refusal);
     expect(upload.entryId).toBe(entryId);
     expect(upload.contentType).toBe("image/jpeg");
     expect(upload.idempotencyKey).toBe(idempotencyKey);
@@ -580,18 +589,10 @@ describe("photoUploadFrom", () => {
     // refused without being allocated in the isolate. And `>`, not `>=` —
     // ten megabytes is the cap, not one byte under it.
     const cap = maxPhotoBytes();
-    expect(() =>
-      photoUploadFrom(formWith({ entryId: newUlid(), photo: jpeg(cap + 1) })),
-    ).toThrow(/too large/);
-    expect(() =>
-      photoUploadFrom(
-        formWith({
-          entryId: newUlid(),
-          photo: jpeg(cap),
-          idempotencyKey: newUlid(),
-        }),
-      ),
-    ).not.toThrow();
+    expect(uploadOf(cap + 1)).toHaveProperty("refused", {
+      reason: "too-large",
+    });
+    expect(uploadOf(cap)).not.toHaveProperty("refused");
   });
 
   it("refuses a type the pipeline cannot store", () => {
@@ -757,7 +758,9 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     expect(refused).toHaveLength(8 - MAX_PHOTOS_PER_ENTRY);
     for (const attempt of refused) {
       expect(attempt.reason).toBeInstanceOf(InvalidPhotoError);
-      expect(String(attempt.reason)).toContain("at most 4 photos per entry");
+      expect(String(attempt.reason)).toContain(
+        "This kit already has 4 photos, the most it can hold.",
+      );
     }
     const listed = await env.MEDIA.list({
       prefix: entryPhotoPrefix(userId, entryId),
@@ -1032,7 +1035,57 @@ describe("bounds on what one runner stores (SA-M14)", () => {
     });
   });
 
-  it("still throws any other refusal", async () => {
+  it("answers a file no second try would change with its own reason", async () => {
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const entryId = await makeEntry({ userId, runId });
+    const answerTo = (bytes: BlobPart, contentType: string) =>
+      uploadPhotoAnswer({
+        idempotencyKey: newUlid(),
+        userId,
+        entryId,
+        contentType,
+        file: new File([bytes], "run.jpg"),
+      });
+
+    expect(await answerTo(JPEG_BYTES, "image/gif")).toStrictEqual({
+      refusal: "Photos must be JPG, PNG or WebP.",
+      refused: { reason: "type" },
+    });
+    const tooLarge = new Uint8Array(maxPhotoBytes() + 1);
+    expect(await answerTo(tooLarge, "image/jpeg")).toStrictEqual({
+      refusal: "That photo is over 10 MB. Pick a smaller one.",
+      refused: { reason: "too-large" },
+    });
+    expect(
+      await answerTo(new Uint8Array([1, 2, 3]), "image/jpeg"),
+    ).toStrictEqual({
+      refusal: "Photo must be a JPG, PNG or WebP.",
+      refused: { reason: "unreadable" },
+    });
+  });
+
+  it("answers the website's form with the form's own refusal, or the photo's answer", async () => {
+    const userId = await makeUser();
+    const runId = await makeRun({ userId });
+    const entryId = await makeEntry({ userId, runId });
+    const refused = {
+      refusal: "Too big.",
+      refused: { reason: "too-large" },
+    } as const;
+    expect(await uploadPhotoAnswer({ userId, ...refused })).toStrictEqual(
+      refused,
+    );
+
+    const photo = new File([JPEG_BYTES], "run.jpg", { type: "image/jpeg" });
+    const form = formWith({ entryId, photo, idempotencyKey: newUlid() });
+    const sent = photoUploadFrom(form);
+    const answer = await uploadPhotoAnswer({ userId, ...sent });
+    const detail = await getEntryDetail(entryId, userId);
+    expect(answer).toStrictEqual({ key: detail?.photoKeys[0] });
+  });
+
+  it("still throws what is no refusal of the photo", async () => {
     const userId = await makeUser();
     await expect(
       uploadPhotoAnswer({
@@ -1043,15 +1096,6 @@ describe("bounds on what one runner stores (SA-M14)", () => {
         file: new File([JPEG_BYTES], "run.jpg"),
       }),
     ).rejects.toThrow("entry not found");
-    await expect(
-      uploadPhotoAnswer({
-        idempotencyKey: newUlid(),
-        userId,
-        entryId: newUlid(),
-        contentType: "image/gif",
-        file: new File([JPEG_BYTES], "run.jpg"),
-      }),
-    ).rejects.toBeInstanceOf(InvalidPhotoError);
   });
 });
 

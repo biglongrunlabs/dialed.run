@@ -169,11 +169,18 @@ function suggestedKitSchema(conditions: ConditionsSchema) {
 }
 
 /**
+A kit's photos, each as the path that serves it.
+*/
+function kitPhotosSchema() {
+  const photo = z.string().max(PHOTO_PATH_MAX).startsWith("/v1/kits/");
+  return listUpTo(photo, LISTED_MAX);
+}
+
+/**
  * What a kit says wherever it is drawn, on its own or in the feed.
  * `runner.id` is the account's, which is not a ULID.
  */
 function kitCardShape(conditions: ConditionsSchema) {
-  const photo = z.string().max(PHOTO_PATH_MAX).startsWith("/v1/kits/");
   return {
     id: apiIdSchema(),
     runId: apiIdSchema(),
@@ -191,7 +198,7 @@ function kitCardShape(conditions: ConditionsSchema) {
     conditions: conditions.optional(),
     verdict: verdictSchema().optional(),
     tags: listUpTo(entryTagSchema(), entryTagSchema().options.length),
-    photos: listUpTo(photo, LISTED_MAX),
+    photos: kitPhotosSchema(),
     usefulCount: countSchema(),
     markedUseful: z.boolean(),
     underReview: z.boolean(),
@@ -201,6 +208,8 @@ function kitCardShape(conditions: ConditionsSchema) {
 /**
  * A kit as this runner may see it. `effort`, `revision` and each piece's
  * `flag` are its own runner's alone, and left out for anyone else.
+ * `photosBeingChecked` is too: those of `photos` that screening has not
+ * answered for, left out when there are none.
  * `revision` is what a verdict or a change of pieces sends back as the
  * state it saw.
  */
@@ -224,6 +233,7 @@ function kitSchema(conditions: ConditionsSchema) {
     pieces: listUpTo(piece, KIT_MAX),
     effort: effort.optional(),
     revision: countSchema().optional(),
+    photosBeingChecked: kitPhotosSchema().optional(),
   });
 }
 
