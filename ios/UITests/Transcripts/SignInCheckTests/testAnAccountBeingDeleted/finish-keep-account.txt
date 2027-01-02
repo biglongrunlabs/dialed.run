@@ -1,0 +1,9 @@
+group, id: screen.finishFirst
+text, dialed.run
+text, Keep your account?
+text, It's set to be deleted. You can still keep it, on the website.
+button, Keep my account, opens the web
+text, Keep my account
+group
+button, Sign out
+text, Sign out

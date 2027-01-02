@@ -1,0 +1,9 @@
+group, id: screen.finishFirst
+text, dialed.run
+text, Our terms changed
+text, Read them on the website and accept them to carry on.
+button, Read the terms, opens the web
+text, Read the terms
+group
+button, Sign out
+text, Sign out

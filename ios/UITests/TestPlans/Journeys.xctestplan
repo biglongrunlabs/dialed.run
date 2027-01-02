@@ -50,6 +50,7 @@
         "ShellSpecimenTests",
         "RunsScreenTests",
         "SidewaysRowTests",
+        "SignInCheckTests",
         "SignInScreenTests",
         "TabsScreenTests",
         "ThinTextTests",
