@@ -50,7 +50,15 @@ const config = defineConfig({
        */
       // `ios/` (design 375): the iOS app, whose builds write SwiftPM's
       // `.build/` and DerivedData inside the project root.
-      ignored: ["**/.wrangler/**", "**/ios/**"],
+      //
+      // An e2e server's vars are copied into place as it starts
+      // (`e2e/support/serve.sh`). macOS can report that copy late, and the
+      // Cloudflare plugin restarts on any event on them (#2567).
+      ignored: [
+        "**/.wrangler/**",
+        "**/ios/**",
+        ...(home === undefined ? [] : ["**/.dev.vars*", "**/wrangler.jsonc"]),
+      ],
     },
   },
   plugins: [

@@ -16,6 +16,7 @@ import {
   tokenHolder,
   type TokenHolder,
 } from "../../src/modules/auth/api-tokens";
+import { REPORTED_FAILURE } from "../../src/modules/api/answers";
 import { operations } from "../../src/modules/api/operation-table";
 import {
   ISSUES_MAX,
@@ -186,6 +187,15 @@ function rows(): readonly Operation[] {
       run: () => {
         throw new Error("the operation's own secret detail");
       },
+    }),
+    openOperation({
+      id: "reported",
+      method: "GET",
+      path: "/v1/reported",
+      params: z.strictObject({}),
+      query: z.strictObject({}),
+      response: ANY_BODY,
+      run: () => REPORTED_FAILURE,
     }),
   ];
 }
@@ -472,6 +482,16 @@ describe("serveApi", () => {
       surface: "api",
       operation: "boom",
     });
+  });
+
+  it("answers a failure the row already reported as a 500 without reporting again", async () => {
+    const report = vi.fn();
+    const response = await served("/v1/reported", {
+      deps: depsWith({ report }),
+    });
+    const problem = await problemOf(response, "INTERNAL");
+    expect(problem.detail).toBeUndefined();
+    expect(report).not.toHaveBeenCalled();
   });
 
   it("reports nothing for an answer it meant to give", async () => {

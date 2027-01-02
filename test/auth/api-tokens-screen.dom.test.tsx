@@ -15,7 +15,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import {
@@ -51,6 +51,8 @@ import { carriedSince } from "../ui/carry-spy";
  * token shown once, and Revoke.
  */
 const DAY = 86_400;
+// Fixed mid-year clock so relative token dates stay in the same year in every month.
+const MID_YEAR = new Date("2026-07-15T12:00:00Z");
 const ADDRESS = "runner@example.test";
 const LINK = "token.01RUNNER.secret";
 const VALUE = `drn_${"A".repeat(43)}.${"B".repeat(43)}`;
@@ -140,6 +142,11 @@ async function fillAndCreate(
   await user.click(within(sheet).getByRole("button", { name: "Create token" }));
 }
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(MID_YEAR);
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -220,6 +227,14 @@ describe("ApiTokens: the list (Round 30 #6a, #6b)", () => {
     });
     expect(revoke).toHaveClass("font-bold", "text-cold-text");
     expect(screen.getByRole("list")).toHaveAttribute("role", "list");
+  });
+
+  it("draws the year for a token made last year", async () => {
+    const createdAt = Date.parse("2025-12-02T12:00:00Z") / 1000;
+    await page({ tokens: [token({ createdAt })] });
+    expect(screen.getByRole("listitem")).toHaveTextContent(
+      "Created Dec 2, 2025 · Used never",
+    );
   });
 
   it("at ten tokens says it is the most, in place of Create", async () => {
@@ -544,6 +559,21 @@ async function shownOnce() {
   };
 }
 
+async function shownOnceWithFakeClock() {
+  const view = await shownOnce();
+  // userEvent's own clipboard, which `setup()` installs.
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
+  vi.useFakeTimers({ now: MID_YEAR });
+  return {
+    ...view,
+    user: view.user.setup({
+      advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+    }),
+    writeText,
+    copy: within(view.shown).getByRole("button", { name: "Copy" }),
+  };
+}
+
 describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
   it("at rest offers Copy and Done as pills, and says nothing", async () => {
     const { shown } = await shownOnce();
@@ -557,16 +587,14 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
   });
 
   it("copies the token, holds [ Copied ] for two seconds and says so", async () => {
-    const { user, shown } = await shownOnce();
-    // userEvent's own clipboard, which `setup()` installs.
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const copy = within(shown).getByRole("button", { name: "Copy" });
+    const { user, shown, writeText, copy } = await shownOnceWithFakeClock();
     await user.click(copy);
     expect(writeText).toHaveBeenCalledWith(VALUE);
     await waitFor(() => {
       expect(copy).toHaveTextContent("[ Copied ]");
     });
+    // Wait for useCopyState's effect to start the hold before moving the clock.
+    await act(() => Promise.resolve());
     expect(copy).toHaveAttribute("data-state", "copied");
     expect(within(shown).getByRole("status")).toHaveTextContent(
       SHOWN_ONCE_WORDS.copied,
@@ -599,14 +627,12 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
   });
 
   it("keeps a refused copy's words past the hold, even one that cut a copied hold short", async () => {
-    const { user, shown } = await shownOnce();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const copy = within(shown).getByRole("button", { name: "Copy" });
+    const { user, writeText, copy } = await shownOnceWithFakeClock();
     await user.click(copy);
     await waitFor(() => {
       expect(copy).toHaveAttribute("data-state", "copied");
     });
+    await act(() => Promise.resolve());
     act(() => {
       vi.advanceTimersByTime(COPIED_HOLD_MS / 2);
     });
@@ -615,6 +641,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     await waitFor(() => {
       expect(copy).toHaveAttribute("data-state", "refused");
     });
+    await act(() => Promise.resolve());
     // Past the copied hold's end, and past a whole hold of its own: a
     // refused copy waits for the next press.
     act(() => {
@@ -625,22 +652,21 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
   });
 
   it("keeps a refused copy's words when the copied hold ends before React has cancelled it", async () => {
-    const { user, shown } = await shownOnce();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user, writeText, copy } = await shownOnceWithFakeClock();
     // React cancels the hold a moment after it draws the refused words, and
     // the hold can end in between: here, it is never cancelled.
     vi.spyOn(globalThis, "clearTimeout").mockReturnValue();
-    const copy = within(shown).getByRole("button", { name: "Copy" });
     await user.click(copy);
     await waitFor(() => {
       expect(copy).toHaveAttribute("data-state", "copied");
     });
+    await act(() => Promise.resolve());
     writeText.mockRejectedValueOnce(new Error("denied"));
     await user.click(copy);
     await waitFor(() => {
       expect(copy).toHaveAttribute("data-state", "refused");
     });
+    await act(() => Promise.resolve());
     act(() => {
       vi.advanceTimersByTime(COPIED_HOLD_MS + 100);
     });
@@ -648,17 +674,15 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
   });
 
   it("starts no hold for a refused copy, which could cut the next copy's words short", async () => {
-    const { user, shown } = await shownOnce();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { user, writeText, copy } = await shownOnceWithFakeClock();
     // As above: a hold that was started is never cancelled.
     vi.spyOn(globalThis, "clearTimeout").mockReturnValue();
-    const copy = within(shown).getByRole("button", { name: "Copy" });
     writeText.mockRejectedValueOnce(new Error("denied"));
     await user.click(copy);
     await waitFor(() => {
       expect(copy).toHaveAttribute("data-state", "refused");
     });
+    await act(() => Promise.resolve());
     act(() => {
       vi.advanceTimersByTime(COPIED_HOLD_MS * 0.7);
     });
@@ -666,6 +690,7 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
     await waitFor(() => {
       expect(copy).toHaveAttribute("data-state", "copied");
     });
+    await act(() => Promise.resolve());
     act(() => {
       vi.advanceTimersByTime(COPIED_HOLD_MS * 0.5);
     });
@@ -673,15 +698,13 @@ describe("ApiTokens: shown once (Round 30 #6d, Round 70 #411.5–.6)", () => {
   });
 
   it("holds a second copy's words for the whole hold, not the first one's rest", async () => {
-    const { user, shown } = await shownOnce();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const copy = within(shown).getByRole("button", { name: "Copy" });
+    const { user, writeText, copy } = await shownOnceWithFakeClock();
     const press = async (state: string) => {
       await user.click(copy);
       await waitFor(() => {
         expect(copy).toHaveAttribute("data-state", state);
       });
+      await act(() => Promise.resolve());
     };
     await press("copied");
     act(() => {
