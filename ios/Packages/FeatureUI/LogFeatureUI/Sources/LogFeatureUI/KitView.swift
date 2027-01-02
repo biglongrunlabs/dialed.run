@@ -5,14 +5,33 @@ import Log
 import SwiftUI
 
 /// What did you wear? (A2; iOS-2 items 5 and 17).
-struct KitView: View {
+struct KitView<Photos: View>: View {
   @Environment(\.announcer) private var announcer
+  @Environment(\.dynamicTypeSize) private var textSize
   @State private var opened: PickerGroup.ID?
   @Bindable var model: KitModel
   let photo: PiecePhoto
+  /// The photos of the kit itself, given whether anything is being sent.
+  let photos: (Bool) -> Photos
   let leave: () -> Void
 
   var body: some View {
+    ScrollViewReader { page in
+      screen.onChange(of: model.stops) {
+        // What went wrong is at the foot, and "That's it" is at the top. It is
+        // laid out only after this change.
+        Task { page.scrollTo(whatWentWrong, anchor: .bottom) }
+      }
+    }
+  }
+
+  /// At the largest text sizes the foot alone would push a photo's reason, which
+  /// is above it, off the top.
+  private var whatWentWrong: KitPart {
+    model.attaching.failure == nil && textSize.isAccessibilitySize ? .photos : .foot
+  }
+
+  private var screen: some View {
     KitScreen {
       KitBand(model: model)
     } page: {
@@ -25,7 +44,8 @@ struct KitView: View {
       } else {
         KitPicker(model: model, photo: photo) { opened = $0 }
       }
-      next
+      photos(model.attaching.isSending).id(KitPart.photos)
+      next.id(KitPart.foot)
     }
     .navigationDestination(item: $opened) { name in
       CategoryView(model: model, name: name)
@@ -40,7 +60,7 @@ struct KitView: View {
       if model.needsAPiece {
         FieldMessage(CopyKey.log(.pickOne).text)
       }
-      ControlAction(model.attaching, ifItFails: .log(model.mayBeSaved ? .mayBeSaved : .nothingAttached), run: attach) {
+      ControlAction(model.attaching, ifItFails: .log(failed), run: attach) {
         SubmitButton(
           ButtonWords(.log(.kitNext), working: .log(.attaching)),
           isSending: model.attaching.isSending, action: attach
@@ -50,9 +70,20 @@ struct KitView: View {
     }
   }
 
+  private var failed: LogCopy {
+    if model.mayBeSaved {
+      return .mayBeSaved
+    }
+    return model.isAttached ? .notSaved : .nothingAttached
+  }
+
   private func attach() {
     Task { await model.next() }
   }
+}
+
+private enum KitPart {
+  case photos, foot
 }
 
 private struct KitBand: View {

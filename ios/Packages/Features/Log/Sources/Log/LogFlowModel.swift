@@ -34,16 +34,20 @@ public final class LogFlowModel {
   private let source: any RunBeingLogged
   private var context: LogContext
   private let makeKey: @Sendable () -> String
+  private let photos: KitPhotos
   private var isOpening = false
   private var runID: String?
 
-  /// `makeKey` makes the key of an attach, which is new for every run.
+  /// `makeKey` makes the key of an attach, which is new for every run. `photos`
+  /// are those chosen for this run's kit.
   public init(
-    source: any RunBeingLogged, context: LogContext, makeKey: @escaping @Sendable () -> String
+    source: any RunBeingLogged, context: LogContext, makeKey: @escaping @Sendable () -> String,
+    photos: KitPhotos
   ) {
     self.source = source
     self.context = context
     self.makeKey = makeKey
+    self.photos = photos
   }
 
   /// The flow appeared, which it does again after every screen pushed over it.
@@ -95,6 +99,13 @@ public final class LogFlowModel {
     }
   }
 
+  /// The runner gave up what the kit's screen holds.
+  public func discard() {
+    if case let .kit(model) = step {
+      model.discard()
+    }
+  }
+
   private func distance(of run: RunToLog) -> DistanceModel {
     DistanceModel(run: run, source: source, context: context) { [weak self] id in
       await self?.go { model in
@@ -117,9 +128,11 @@ public final class LogFlowModel {
       return try await verdict(on: kitID)
     }
     let model = await KitModel(
-      options: options, sharing: sharing, runID: runID, makeKey: makeKey, context: context
-    ) { [weak self, source] id in
+      options: options, sharing: sharing, runID: runID, makeKey: makeKey, context: context,
+      photos: photos
+    ) { [source] id in
       await source.attached(kitID: id)
+    } onDone: { [weak self] id in
       await self?.go { try await $0.verdict(on: id) }
     }
     return .kit(model)

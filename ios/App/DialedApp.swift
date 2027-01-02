@@ -127,9 +127,9 @@ struct DialedApp: App {
 
   private func flow(
     _ run: any RunBeingLogged, close: @escaping () -> Void
-  ) -> LogFlowView {
-    LogFlowView(
-      model: root.logFlowModel(run, root: model),
+  ) -> LogRunFlow {
+    LogRunFlow(
+      root.loggingRun(run, root: model),
       photo: { [root] in try await root.piecePhoto($0, version: $1) }, close: close
     )
   }

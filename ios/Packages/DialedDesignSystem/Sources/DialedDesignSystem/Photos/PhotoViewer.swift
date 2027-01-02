@@ -14,13 +14,13 @@ public struct PhotoViewer<Foot: View>: View {
   @State private var isZoomed = false
   private let photos: [PhotoItem]
   private let close: () -> Void
-  private let foot: (Int) -> Foot
+  private let foot: (String) -> Foot
 
   /// Opens on the photo at `start`. `foot` is what can be done with the one
-  /// shown, given its place counted from 0.
+  /// shown, given its id.
   public init(
     _ photos: [PhotoItem], from start: Int, close: @escaping () -> Void,
-    @ViewBuilder foot: @escaping (Int) -> Foot
+    @ViewBuilder foot: @escaping (String) -> Foot
   ) {
     self.photos = photos
     self.close = close
@@ -33,18 +33,25 @@ public struct PhotoViewer<Foot: View>: View {
 
   public var body: some View {
     VStack(spacing: 0) {
-      head
-      pages
-      foot(index)
+      // None is left while it closes after the last one went.
+      if let index {
+        head(index)
+        pages
+        foot(photos[index].id)
+      }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .ground(.page)
     .accessibilityAction(.escape, close)
     .onChange(of: photos.map(\.id)) { before, now in
       let next = PhotoTurn.shown(lastShown, among: before, now: now)
-      guard next != lastShown else { return }
-      // The zoom was the photo's that went.
-      isZoomed = false
+      if next != lastShown {
+        // The zoom was the photo's that went.
+        isZoomed = false
+      }
+      // Both at once: the next change may come before this one is drawn.
       shown = next
+      lastShown = next
       if next == nil {
         close()
       }
@@ -57,11 +64,12 @@ public struct PhotoViewer<Foot: View>: View {
     }
   }
 
-  private var index: Int {
-    photos.firstIndex { $0.id == shown } ?? 0
+  /// The place of the photo shown. Nothing where there is none.
+  private var index: Int? {
+    photos.firstIndex { $0.id == shown ?? lastShown } ?? photos.indices.first
   }
 
-  private var head: some View {
+  private func head(_ index: Int) -> some View {
     HStack {
       MonoText(Forms(PhotoPlace(index, of: photos.count).words), .extraSmall, in: .muted)
       Spacer()

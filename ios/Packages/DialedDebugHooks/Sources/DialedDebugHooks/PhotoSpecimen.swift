@@ -36,8 +36,8 @@
       .ground(.page)
       .accessibilityIdentifier(scheme == .dark ? "photos.dark" : "photos.light")
       .fullScreenCover(item: $opened) { opened in
-        PhotoViewer(photos, from: opened.id) { self.opened = nil } foot: { place in
-          Button("Remove") { photos.remove(at: place) }
+        PhotoViewer(photos, from: opened.id) { self.opened = nil } foot: { id in
+          Button("Remove") { photos.removeAll { $0.id == id } }
         }
       }
     }

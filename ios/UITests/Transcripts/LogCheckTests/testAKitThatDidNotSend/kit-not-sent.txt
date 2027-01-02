@@ -37,6 +37,11 @@ button, All Outer
 text, All
 button, Hands / head, :n picked
 button, Shoes, :n
+text, Photos, :n of :n
+button, Add photo
+button
+text, Add photo
+text, Flat on the floor works best.
 button, Next — did it work?
 text, NEXT — DID IT WORK?
 text, It may have saved
