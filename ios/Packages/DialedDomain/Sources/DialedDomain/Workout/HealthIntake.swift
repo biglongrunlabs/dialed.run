@@ -33,6 +33,12 @@ public struct WaitingRun: Equatable, Sendable {
   fileprivate func isReady(at now: Date) -> Bool {
     hasKit || isPastLimit || isRecent(at: now)
   }
+
+  /// A runner can have it open as its 12 hours end, so it is held for as long
+  /// again, out of sight: a kit attached then still finds it (#2266).
+  fileprivate func isHeld(at now: Date) -> Bool {
+    isReady(at: now) || isRecent(at: now - WorkoutCandidate.askingWindow)
+  }
 }
 
 /// What the app remembers of Apple Health between one look and the next, and
@@ -72,6 +78,11 @@ public struct HealthIntake: Equatable, Sendable {
       .sorted { $0.candidate.interval.end > $1.candidate.interval.end }
   }
 
+  /// Those, and the ones out of sight that a runner may still have open.
+  public func held(at now: Date) -> [WaitingRun] {
+    waiting.filter { $0.isHeld(at: now) }
+  }
+
   /// Takes in what was read, and answers the runs to ask about: those not
   /// seen before. A run that two apps wrote to Health is one run, also when
   /// the second copy comes after the first was logged. `known` is the
@@ -81,7 +92,7 @@ public struct HealthIntake: Equatable, Sendable {
   ) -> [WaitingRun] {
     anchor = batch.next
     hasReadARun = hasReadARun || batch.records.contains { $0.kind == .running }
-    waiting = ready(at: now)
+    waiting = held(at: now)
     justLogged = justLogged.filter { WorkoutCandidate.isRecent(endedAt: $0.end, now: now) }
 
     var found: [WaitingRun] = []

@@ -24,6 +24,7 @@ import {
   PHOTOS_HELD_AT_ONCE,
 } from "../../src/lib/photo-constraints";
 import { photoLongEdge } from "../../src/lib/photo-pipeline";
+import { REPORTED_FAILURE } from "../../src/modules/api/answers";
 import { apiDeps } from "../../src/modules/api/deps";
 import { operationRows } from "../../src/modules/api/operation-rows";
 import { refusedPhoto } from "../../src/modules/api/photo-refusals";
@@ -306,8 +307,12 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
   });
 
   it("is a 500 when storage fails, never the storage's words", async () => {
-    const { bearer, path } = await runnerWithPiece();
-    vi.spyOn(env.MEDIA, "put").mockRejectedValue(new Error("bucket is down"));
+    const { userId, bearer, pieceId, path } = await runnerWithPiece();
+    const failure = new Error("bucket is down");
+    vi.spyOn(env.MEDIA, "put").mockRejectedValue(failure);
+    const reported = vi.spyOn(console, "error").mockImplementation(() => {
+      // Sentry is disabled in tests and logs instead; read it here.
+    });
 
     const answer = await ask(path, {
       bearer,
@@ -317,16 +322,25 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
 
     expect(answer.status).toBe(500);
     expect(JSON.stringify(answer.body)).not.toContain("bucket");
+    expect(reported.mock.calls).toStrictEqual([
+      [
+        "[sentry-disabled]",
+        { surface: "closet-photo-upload", userId, itemId: pieceId },
+        failure,
+      ],
+    ]);
   });
 
-  it("throws its own error for a failure the pipeline did not name", async () => {
+  it("answers a reported failure for a failure the pipeline did not name", async () => {
     const { userId, pieceId } = await runnerWithPiece();
     vi.spyOn(env.MEDIA, "put").mockRejectedValue(new Error("bucket is down"));
+    vi.spyOn(console, "error").mockImplementation(() => {
+      // Sentry is disabled in tests and logs instead.
+    });
     const photo = new File([new Uint8Array(await tinyJpeg())], "run.jpg", {
       type: "image/jpeg",
     });
 
-    // Asked of the handler itself: the API's report keeps only the class.
     await expect(
       setPiecePhoto({
         session: { userId, sessionId: newUlid() },
@@ -334,7 +348,7 @@ describe("POST /v1/closet/pieces/{pieceId}/photo", () => {
         body: { photo },
         idempotencyKey: newUlid(),
       }),
-    ).rejects.toThrow("a piece's photo failed");
+    ).resolves.toBe(REPORTED_FAILURE);
   });
 });
 
