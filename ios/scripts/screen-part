@@ -4,6 +4,8 @@
 #   screen-part 1   xcodebuild's arguments to run the first runner's suites
 #   screen-part 2   its arguments to run the second's
 #   screen-part 3   its arguments to run all the rest
+#   screen-part largest   the arguments to run the suites that check a screen,
+#                         for the night at the largest text size (design 528)
 # The third skips exactly what the first two run. So a suite this does not
 # find is still run, by the third, and none is run twice.
 #
@@ -19,13 +21,17 @@ set -u
 . "$(dirname -- "$0")/lib/suites.sh"
 
 case "${1:-}" in
-1 | 2) flag=-only-testing ;;
+1 | 2 | largest) flag=-only-testing ;;
 3) flag=-skip-testing ;;
-*) echo "usage: screen-part 1|2|3" >&2 && exit 3 ;;
+*) echo "usage: screen-part 1|2|3|largest" >&2 && exit 3 ;;
 esac
 
 suites=$(screen_suites) || exit 3
 [ -n "$suites" ] || { echo "screen-part: no screen tests in $IOS_DIR/UITests" >&2 && exit 3; }
+if [ "$1" = largest ]; then
+  echo "$suites" | awk -v flag="$flag" '$3 > 0 { print flag ":DialedUITests/" $1 }'
+  exit
+fi
 timed=$(echo "$suites" | jq -Rr --slurpfile times "$IOS_DIR/UITests/suite-seconds.json" '
   $times[0] as $times | ($times.suites | map(.) | max) as $longest
   | split(" ")[0] | "\($times.suites[.] // $longest) \(.) \($times.firstRunner)"
