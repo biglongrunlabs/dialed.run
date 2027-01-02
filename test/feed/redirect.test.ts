@@ -1,5 +1,5 @@
 import { isRedirect } from "@tanstack/react-router";
-import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { ProfileAtHandle } from "../../src/modules/feed/following/profiles";
@@ -9,18 +9,13 @@ import {
   redirectTo,
   toHandlePage,
   toHandleWhenId,
-  requireSignedIn,
-  viewerContext,
 } from "../../src/modules/feed/redirect";
 import { account } from "../auth/app-sessions";
 
 /**
- * The one-line wrapper three feed routes send signed-out visitors through.
- * Uncovered, which is a small mutant count and a large blast radius: it is
- * the only thing standing between a signed-out visitor and a page that
- * assumes a session.
+ * What every feed route sends a viewer away through. A wrapper that didn't
+ * throw would let each of them carry on.
  */
-
 describe("redirectTo", () => {
   it("throws the redirect rather than returning it", () => {
     // `redirect()` *returns* a Response. A wrapper that forgot to throw
@@ -41,13 +36,11 @@ describe("redirectTo", () => {
 });
 
 /**
- * `getSession()` answers `null`, so that is what the guard checks and what
- * this has to pass it — `undefined` would sail straight through. Parsed
- * rather than written, because `unicorn/no-null` forbids the literal and
- * substituting `undefined` for it changes the test into one that passes
- * for the wrong reason.
+ * A `null` handle, which is what a runner who has none yet is read back
+ * with. Parsed rather than written, because `unicorn/no-null` forbids the
+ * literal.
  */
-const NO_SESSION = z.null().parse(JSON.parse("null"));
+const NO_HANDLE = z.null().parse(JSON.parse("null"));
 
 function redirectFrom(work: () => unknown): { to: unknown } {
   try {
@@ -59,94 +52,6 @@ function redirectFrom(work: () => unknown): { to: unknown } {
   }
   throw new Error("expected a redirect");
 }
-
-/**
-What `work` threw, for matching the redirect's whole `options`.
-*/
-function thrownBy(work: () => unknown): unknown {
-  try {
-    work();
-  } catch (error) {
-    return error;
-  }
-  throw new Error("expected a redirect");
-}
-
-/**
-An emailed link to an entry, opened signed out.
-*/
-const ENTRY_LINK = { pathname: "/feed/entry/01ENTRY", searchStr: "?from=mail" };
-
-describe("requireSignedIn", () => {
-  it("hands the session back when there is one", () => {
-    const session = { user: { id: "01USER" } };
-    expect(requireSignedIn(session, ENTRY_LINK)).toBe(session);
-  });
-
-  it("sends a signed-out visitor to log in, carrying the page as the way back", () => {
-    // `=== null`, which is what `getSession` answers — not a truthiness
-    // check, because a session object is never falsy and a truthy check
-    // would read as a wider guard than it is.
-    const thrown = thrownBy(() => {
-      requireSignedIn(NO_SESSION, ENTRY_LINK);
-    });
-    expect(isRedirect(thrown)).toBe(true);
-    expect(thrown).toMatchObject({
-      options: {
-        to: "/auth/login",
-        search: { redirect: "/feed/entry/01ENTRY?from=mail" },
-      },
-    });
-  });
-
-  it("carries no way back from a page log-in may not return to", () => {
-    expect(
-      thrownBy(() => {
-        requireSignedIn(NO_SESSION, { pathname: "/auth/login", searchStr: "" });
-      }),
-    ).toMatchObject({
-      options: { to: "/auth/login", search: { redirect: undefined } },
-    });
-  });
-
-  it("takes a session with a user, and nothing without one", () => {
-    // A type with no bound would take anything a route hands it, so a call
-    // that forgot to read the session would pass for a signed-in one.
-    type Taken = Parameters<typeof requireSignedIn>[0];
-    expectTypeOf<{ user: { id: string } } | null>().toExtend<Taken>();
-    expectTypeOf<{ user: { id: string; name: string } }>().toExtend<Taken>();
-    expectTypeOf<{ session: { id: string } }>().not.toExtend<Taken>();
-    expectTypeOf<{ user: { name: string } }>().not.toExtend<Taken>();
-    expectTypeOf<
-      Promise<{ user: { id: string } } | null>
-    >().not.toExtend<Taken>();
-  });
-});
-
-describe("viewerContext", () => {
-  it("is the signed-in viewer's id, as route context", async () => {
-    await expect(
-      viewerContext(
-        () => Promise.resolve({ user: { id: "01USER" } }),
-        ENTRY_LINK,
-      ),
-    ).resolves.toStrictEqual({ viewerId: "01USER" });
-  });
-
-  it("sends a signed-out visitor to log in, carrying the page as the way back", async () => {
-    const signedOut = viewerContext(
-      () => Promise.resolve(NO_SESSION),
-      ENTRY_LINK,
-    );
-    await expect(signedOut).rejects.toSatisfy(isRedirect);
-    await expect(signedOut).rejects.toMatchObject({
-      options: {
-        to: "/auth/login",
-        search: { redirect: "/feed/entry/01ENTRY?from=mail" },
-      },
-    });
-  });
-});
 
 describe("orBackToFeed", () => {
   it("hands the value back when it is there", () => {
@@ -209,7 +114,7 @@ describe("toHandlePage", () => {
 
   it("sends a runner the viewer may not see, or one with no handle, back to the feed", () => {
     expect(redirectFrom(() => toHandlePage(undefined)).to).toBe("/feed");
-    expect(redirectFrom(() => toHandlePage({ username: NO_SESSION })).to).toBe(
+    expect(redirectFrom(() => toHandlePage({ username: NO_HANDLE })).to).toBe(
       "/feed",
     );
   });

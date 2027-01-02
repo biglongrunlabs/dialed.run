@@ -12,7 +12,7 @@ views '3. A runner\'s core flows' {
         description 'Entries, runs, follows and the rows a card shows'
       }
 
-    // source: src/routes/feed/index.tsx Route (beforeLoad, loader, followingFeedQuery), viewerUnitsQuery, unjudgedRunCountQuery, bellStateFn, feedConditionsQuery, ownAccountQuery; src/modules/feed/redirect.ts requireSignedIn; src/modules/feed/functions.ts followingFeedQuery; src/modules/feed/following/feed.ts followingFeed, followingCount, PAGE_SIZE (20); src/modules/feed/following/components/Feed.tsx defaultFeedTab
+    // source: src/routes/feed/index.tsx Route (beforeLoad, loader, followingFeedQuery), viewerUnitsQuery, unjudgedRunCountQuery, bellStateFn, feedConditionsQuery, ownAccountQuery; src/modules/auth/require-session.ts requireSignedIn; src/modules/feed/functions.ts followingFeedQuery; src/modules/feed/following/feed.ts followingFeed, followingCount, PAGE_SIZE (20); src/modules/feed/following/components/Feed.tsx defaultFeedTab
     runner -> cf.app.feed.followingQuery 'opens the Following feed' {
       notes '''
         **Guard: a signed-in runner\'s.** A signed-out visitor is sent to log in, and comes back to the feed after.

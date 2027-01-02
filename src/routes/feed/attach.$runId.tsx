@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { requireSignedIn } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { AddPieceInSheet } from "../../modules/closet/components/AddPieceSheet";
 import {
@@ -17,7 +18,6 @@ import {
   attachSearch,
   orBackToFeed,
   orOnToVerdict,
-  requireSignedIn,
   shouldReloadOnArrival,
 } from "../../modules/feed/client";
 import {

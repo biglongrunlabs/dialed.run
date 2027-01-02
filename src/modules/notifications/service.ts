@@ -131,6 +131,20 @@ function rowOf<Found extends string | SQL<string>>(draft: ToldTo<Found>) {
 }
 
 /**
+ * What a raise does to the row already there: unread again, with this
+ * body and time.
+ */
+function raisedAgain({
+  body,
+  createdAt,
+}: Pick<ReturnType<typeof rowOf>, "body" | "createdAt">) {
+  return {
+    target: [notifications.userId, notifications.kind, notifications.subjectId],
+    set: { body, read: false, createdAt },
+  };
+}
+
+/**
  * The insert as a statement that **re-raises** a row already there:
  * unread again, with this body and time. For a notice that can be owed
  * again about the same subject, where `notificationInsert` would swallow
@@ -145,14 +159,7 @@ export function notificationRaise(
   return db
     .insert(notifications)
     .values(row)
-    .onConflictDoUpdate({
-      target: [
-        notifications.userId,
-        notifications.kind,
-        notifications.subjectId,
-      ],
-      set: { body: row.body, read: false, createdAt: row.createdAt },
-    });
+    .onConflictDoUpdate(raisedAgain(row));
 }
 
 /**
@@ -200,14 +207,7 @@ export function notificationRaiseWhere(
   return db
     .insert(notifications)
     .select(selectedRow({ ...row, id }, onlyIf, each?.from))
-    .onConflictDoUpdate({
-      target: [
-        notifications.userId,
-        notifications.kind,
-        notifications.subjectId,
-      ],
-      set: { body: row.body, read: false, createdAt: row.createdAt },
-    });
+    .onConflictDoUpdate(raisedAgain(row));
 }
 
 /**

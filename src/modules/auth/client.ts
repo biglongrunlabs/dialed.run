@@ -15,6 +15,7 @@ export {
   signOutEverywhere,
   signUp,
 } from "./credentials";
+export { requireSignedIn, viewerContext } from "./require-session";
 export { optionalUserIdFrom } from "./session-user";
 export {
   googleReturn,

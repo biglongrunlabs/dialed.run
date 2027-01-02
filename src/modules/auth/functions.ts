@@ -18,7 +18,7 @@ import {
   sendTokenLink,
   tokenLinkState,
 } from "./api-tokens";
-import { sessionOrRedirect } from "./require-session";
+import { requireSignedIn } from "./require-session";
 import { requestSession } from "./session";
 import { signedInOf } from "./signed-in";
 import {
@@ -146,5 +146,5 @@ export const revokeApiTokenFn = createServerFn({ method: "POST" })
 export async function requireSession(
   location: Readonly<{ pathname: string; searchStr: string }>,
 ): Promise<NonNullable<Awaited<ReturnType<typeof getSession>>>> {
-  return sessionOrRedirect(await getSession(), location);
+  return requireSignedIn(await getSession(), location);
 }

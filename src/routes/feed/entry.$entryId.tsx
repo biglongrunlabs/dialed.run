@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
+import { viewerContext } from "../../modules/auth/client";
 import { getSession } from "../../modules/auth/functions";
 import { EntryDetail } from "../../modules/feed/entries/components/EntryDetail";
 import { RetractEntry } from "../../modules/feed/entries/components/RetractEntry";
@@ -9,7 +10,6 @@ import {
   noindexHead,
   orBackToFeed,
   shouldAskForVerdict,
-  viewerContext,
 } from "../../modules/feed/client";
 import { NoticeBand } from "../../modules/safety/notices/components/NoticeBand";
 import { ReportAffordance } from "../../modules/safety/reports/components/ReportAffordance";
