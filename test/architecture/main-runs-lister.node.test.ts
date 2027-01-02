@@ -10,22 +10,26 @@
  *
  * So under `.github/workflows/` and `scripts/`, nothing else may list
  * main's runs: not `gh run list` (or `ls`) with the branch set to main in
- * any spelling, across line continuations; not the same call written as
- * an argument array in a script; not `gh api …/runs` with `branch=main`.
+ * any spelling, across line continuations; not `gh api …/runs` with
+ * `branch=main`; not either call written as an argument array in a script.
  * Listing another set (a head's runs by `head_sha`, one run's jobs) is a
  * different question and is not counted.
  *
  * In the `node` project because it reads the tree from disk.
  *
- * Read as text: a command is shell, in a step or a script, with no shell
- * parser a direct dependency here; `shell-commands.ts` splits it into words.
+ * A script's arrays are parsed. A command is read as text: it is shell, in a
+ * step or a script, with no shell parser a direct dependency here;
+ * `shell-commands.ts` splits it into words.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
+import { parse, pickNodes } from "../../scripts/diagrams/syntax";
 import { commandsOf, ghCommandsIn } from "./shell-commands";
+import { itemsOf } from "./source-tree";
 
 const LISTER = "scripts/main-mutation-runs.sh";
 const ROOTS = [".github/workflows", "scripts"];
@@ -36,7 +40,6 @@ const BRANCH_IS_MAIN = new Set(["--branch=main", "-b=main", "-bmain"]);
 const LIST_VERBS = new Set(["list", "ls"]);
 const RUNS_PATH = /\/runs\b/u;
 const BRANCH_MAIN_FIELD = /\bbranch=main(?![\w.-])/u;
-const ITEM_QUOTES = /^["'`]|["'`]$/gu;
 const SCRIPT_FILE = /\.[cm]?[jt]s$/u;
 
 /**
@@ -70,34 +73,30 @@ function isRunsApiOfMain([noun, ...rest]: readonly string[]): boolean {
 }
 
 /**
-Each `[…]` in a script, as where it opens and the text between.
+Each array a script writes, parsed.
 */
-function arraysIn(text: string): { start: number; body: string }[] {
-  const arrays: { start: number; body: string }[] = [];
-  let start = text.indexOf("[");
-  while (start !== -1) {
-    const end = text.indexOf("]", start);
-    if (end === -1) break;
-    arrays.push({ start, body: text.slice(start + 1, end) });
-    start = text.indexOf("[", end);
-  }
-  return arrays;
+function arraysIn(file: ts.SourceFile): ts.ArrayLiteralExpression[] {
+  return pickNodes(file, (node) =>
+    ts.isArrayLiteralExpression(node) ? node : undefined,
+  );
 }
 
 /**
 The lines of each argument array in a script that lists main's runs.
 */
-function arrayCallsIn(text: string): number[] {
-  return arraysIn(text)
-    .filter(({ body }) => {
-      const items = body
-        .split(",")
-        .map((item) => item.trim().replaceAll(ITEM_QUOTES, ""));
-      // From `run` on, so flags written before it do not hide the call.
-      const from = Math.max(items.indexOf("run"), 0);
-      return isRunListOfMain(items.slice(from));
+function arrayCallsIn(file: ts.SourceFile): number[] {
+  return arraysIn(file)
+    .filter((array) => {
+      const items = itemsOf(array);
+      // From `run` or `api` on, so flags written before it do not hide the
+      // call.
+      const from = items.findIndex((item) => item === "run" || item === "api");
+      const words = items.slice(Math.max(from, 0));
+      return isRunListOfMain(words) || isRunsApiOfMain(words);
     })
-    .map(({ start }) => text.slice(0, start).split("\n").length);
+    .map(
+      (array) => file.getLineAndCharacterOfPosition(array.getStart()).line + 1,
+    );
 }
 
 /**
@@ -112,7 +111,7 @@ function listingsIn(file: string, text: string): number[] {
     )
     .map(({ line }) => line);
   return SCRIPT_FILE.test(file)
-    ? [...commands, ...arrayCallsIn(text)]
+    ? [...commands, ...arrayCallsIn(parse(file, text))]
     : commands;
 }
 
@@ -180,6 +179,26 @@ describe("main's CI runs", () => {
   });
 
   it.each([
+    'gh(["run", "list", ...["--branch", "main"]]);',
+    'gh(["run", "list", "--json", fields[0], "--branch", "main"]);',
+    'gh(["run", "list", "--jq", ".[0].id, .[1].id", "--branch", "main"]);',
+    'gh([\n  // the newest [first], of main\n  "run", "list", "--branch", "main"]);',
+    'gh(["run", "list", "--branch", "main" as const]);',
+    'gh(["api", "repos/o/r/actions/runs?branch=main&per_page=5"]);',
+    'gh(["api", "-X", "GET", `repos/${repo}/actions/runs`, "-f", "branch=main"]);',
+  ])("counts the array in %s", (script) => {
+    expect(listingsIn("scripts/report.ts", script)).toEqual([1]);
+  });
+
+  it("reads the arrays of the scripts there are", () => {
+    const scripts = FILES.filter((file) => SCRIPT_FILE.test(file));
+    const arrays = scripts.flatMap((file) =>
+      arraysIn(parse(file, readFileSync(file, "utf8"))),
+    );
+    expect(arrays.length).toBeGreaterThan(100);
+  });
+
+  it.each([
     "# gh run list --branch main",
     "gh run list --branch mainline",
     "gh run list --branch release",
@@ -191,6 +210,8 @@ describe("main's CI runs", () => {
     'gh api "repos/$REPO/actions/runs?branch=mainline"',
     'gh api "repos/$REPO/pulls?base=main"',
     'spawnSync("gh", ["run", "list", "--branch", "release"]);',
+    '// spawnSync("gh", ["run", "list", "--branch", "main"]);',
+    'gh(["api", "repos/o/r/actions/runs?branch=mainline"]);',
   ])("does not count %s", (command) => {
     expect(listingsIn("scripts/step.ts", command)).toEqual([]);
   });
