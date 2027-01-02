@@ -32,6 +32,17 @@ const FONTS = [
 ] as const;
 
 /**
+ * The card's fonts, as a set of its own. Satori keeps the last few sets it
+ * was given, by name and data, and adds each fallback face a card loads to
+ * its set. With one set for every card, an isolate would hold every face it
+ * ever read and draw a card with another card's faces. The last font is
+ * there only to name the set.
+ */
+function cardFonts() {
+  return [...FONTS, { ...FONTS[0], name: crypto.randomUUID() }];
+}
+
+/**
  * How long one fallback asset's read may take before the card is drawn
  * without it (law 4's timeout, for a binding read rather than a fetch).
  */
@@ -76,7 +87,7 @@ function cardOptions(assets: CardAssets) {
   return {
     width: OG_WIDTH,
     height: OG_HEIGHT,
-    fonts: [...FONTS],
+    fonts: cardFonts(),
     loadAdditionalAsset: cardAssetLoader({
       ...assets,
       timeoutMs: CARD_ASSET_TIMEOUT_MS,

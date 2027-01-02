@@ -74,7 +74,7 @@
     "diagrams:stale": "sh scripts/diagram-stale.sh"
   },
   "dependencies": {
-    "@cf-wasm/og": "^0.5.0",
+    "@cf-wasm/og": "^0.8.1",
     "@cf-wasm/photon": "^0.4.2",
     "@garmin/fitsdk": "^21.223.0",
     "@mediapipe/tasks-vision": "^1.2.3",

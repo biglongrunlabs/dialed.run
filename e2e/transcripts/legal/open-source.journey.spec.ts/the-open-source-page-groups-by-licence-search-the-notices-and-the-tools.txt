@@ -341,44 +341,44 @@ link, css-background-parser
 © # Gilmore Davidson
 end of listitem, level 1, position 47, set size 111
 listitem, level 1, position 48, set size 111
-css-box-shadow
-#.#.#-#
-© Brent Jackson
-end of listitem, level 1, position 48, set size 111
-listitem, level 1, position 49, set size 111
 css-gradient-parser
 #.#.#
 © # Lynnnnnnxx
-end of listitem, level 1, position 49, set size 111
-listitem, level 1, position 50, set size 111
+end of listitem, level 1, position 48, set size 111
+listitem, level 1, position 49, set size 111
 link, css-to-react-native
 #.#.#
 © # Jacob Parker and Maximilian Stoiber
-end of listitem, level 1, position 50, set size 111
-listitem, level 1, position 51, set size 111
+end of listitem, level 1, position 49, set size 111
+listitem, level 1, position 50, set size 111
 link, decode-named-character-reference
 #.#.#
 © Titus Wormer
-end of listitem, level 1, position 51, set size 111
-listitem, level 1, position 52, set size 111
+end of listitem, level 1, position 50, set size 111
+listitem, level 1, position 51, set size 111
 link, defu
 #.#.#
 © Pooya Parsa
-end of listitem, level 1, position 52, set size 111
-listitem, level 1, position 53, set size 111
+end of listitem, level 1, position 51, set size 111
+listitem, level 1, position 52, set size 111
 link, devlop
 #.#.#
 © # Titus Wormer
-end of listitem, level 1, position 53, set size 111
-listitem, level 1, position 54, set size 111
+end of listitem, level 1, position 52, set size 111
+listitem, level 1, position 53, set size 111
 link, dom-serializer
 #.#.#
 © # The cheeriojs contributors
-end of listitem, level 1, position 54, set size 111
-listitem, level 1, position 55, set size 111
+end of listitem, level 1, position 53, set size 111
+listitem, level 1, position 54, set size 111
 link, escape-html
 #.#.#
 © #-# TJ Holowaychuk; # Andreas Lubbe; # Tiancheng "Timothy" Gu
+end of listitem, level 1, position 54, set size 111
+listitem, level 1, position 55, set size 111
+link, fflate
+#.#.#
+© # Arjun Barrett
 end of listitem, level 1, position 55, set size 111
 listitem, level 1, position 56, set size 111
 link, hex-rgb
@@ -733,22 +733,17 @@ group
 Read the MPL-#.# license, Projects under the Mozilla Public License #.#
 end of group
 list
-listitem, level 1, position 1, set size 3
-link, @cf-wasm/resvg
-#.#.#
-© yisibl
-end of listitem, level 1, position 1, set size 3
-listitem, level 1, position 2, set size 3
+listitem, level 1, position 1, set size 2
 link, @cf-wasm/satori
 #.#.#
 © Shu Ding
-end of listitem, level 1, position 2, set size 3
-listitem, level 1, position 3, set size 3
-link, @resvg/resvg-wasm
+end of listitem, level 1, position 1, set size 2
+listitem, level 1, position 2, set size 2
+link, satori
 #.#.#
-end of listitem, level 1, position 3, set size 3
+© Shu Ding
+end of listitem, level 1, position 2, set size 2
 end of list
-button, Show all #, Projects under the Mozilla Public License #.#
 end of region, Projects under the Mozilla Public License #.#
 region, Projects under the FIT Protocol License Agreement
 heading, Projects under the FIT Protocol License Agreement, level 2

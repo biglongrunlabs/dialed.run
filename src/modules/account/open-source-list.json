@@ -78,10 +78,10 @@
     },
     {
       "name": "@cf-wasm/og",
-      "version": "0.5.0",
+      "version": "0.8.1",
       "licence": "MIT",
       "copyright": "2025-present Deo Kumar",
-      "project": "https://github.com/fineshopdesign/cf-wasm/tree/main/packages/og#readme"
+      "project": "https://github.com/cf-wasm/cf-wasm/tree/main/packages/og#readme"
     },
     {
       "name": "@cf-wasm/photon",
@@ -91,18 +91,11 @@
       "project": "https://github.com/cf-wasm/cf-wasm/tree/main/packages/photon#readme"
     },
     {
-      "name": "@cf-wasm/resvg",
-      "version": "0.4.0",
-      "licence": "MPL-2.0",
-      "copyright": "yisibl",
-      "project": "https://github.com/fineshopdesign/cf-wasm/tree/main/packages/resvg#readme"
-    },
-    {
       "name": "@cf-wasm/satori",
-      "version": "0.4.2",
+      "version": "0.6.0",
       "licence": "MPL-2.0",
       "copyright": "Shu Ding",
-      "project": "https://github.com/fineshopdesign/cf-wasm/tree/main/packages/satori#readme"
+      "project": "https://github.com/cf-wasm/cf-wasm/tree/main/packages/satori#readme"
     },
     {
       "name": "@cloudflare/unenv-preset",
@@ -198,12 +191,6 @@
       "licence": "MIT",
       "copyright": "2024 Plus Five Five, Inc",
       "project": "https://github.com/resend/react-email#readme"
-    },
-    {
-      "name": "@resvg/resvg-wasm",
-      "version": "2.4.1",
-      "licence": "MPL-2.0",
-      "project": "https://github.com/yisibl/resvg-js#readme"
     },
     {
       "name": "@selderee/plugin-htmlparser2",
@@ -389,12 +376,6 @@
       "project": "https://github.com/gilmoreorless/css-background-parser#readme"
     },
     {
-      "name": "css-box-shadow",
-      "version": "1.0.0-3",
-      "licence": "MIT",
-      "copyright": "Brent Jackson"
-    },
-    {
       "name": "css-color-keywords",
       "version": "1.0.0",
       "licence": "ISC",
@@ -504,6 +485,13 @@
       "licence": "MIT",
       "copyright": "2012-2013 TJ Holowaychuk; 2015 Andreas Lubbe; 2015 Tiancheng \"Timothy\" Gu",
       "project": "https://github.com/component/escape-html#readme"
+    },
+    {
+      "name": "fflate",
+      "version": "0.7.5",
+      "licence": "MIT",
+      "copyright": "2020 Arjun Barrett",
+      "project": "https://101arrowz.github.io/fflate"
     },
     {
       "name": "hex-rgb",
@@ -794,7 +782,7 @@
     },
     {
       "name": "satori",
-      "version": "0.32.0",
+      "version": "0.65.0",
       "licence": "MPL-2.0",
       "copyright": "Shu Ding",
       "project": "https://github.com/vercel/satori#readme"

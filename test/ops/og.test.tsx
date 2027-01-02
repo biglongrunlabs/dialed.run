@@ -226,7 +226,7 @@ describe("the rendered cards", () => {
     const svg = await renderCardSvg(<DefaultCard />);
 
     expect(await sha256(svg)).toBe(
-      "3175a8b27d563f4d16204242d3d329617da8636c796f2efad2106d152595433a",
+      "d91c76f0c975e27125fcdba8a300b72512db9c79b7b1bee1127c437f13c2828e",
     );
   });
 
@@ -268,7 +268,7 @@ describe("the rendered cards", () => {
     const svg = await renderCardSvg(<EntryCard entry={ENTRY} />);
 
     expect(await sha256(svg)).toBe(
-      "2434d5aeedf089fbe47582ec339f369f82013c8d357beaa25e2eeba5daad159e",
+      "ad4944688a187e4696394b0d29cd7840f58fa3d6bc4ae47547d70bb72e3a9580",
     );
   });
 
