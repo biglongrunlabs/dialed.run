@@ -11,6 +11,7 @@ import {
   orBackToFeed,
   shouldAskForVerdict,
 } from "../../modules/feed/client";
+import { photoBlurStep } from "../../modules/safety/blur/components/PhotoBlur";
 import { NoticeBand } from "../../modules/safety/notices/components/NoticeBand";
 import { ReportAffordance } from "../../modules/safety/reports/components/ReportAffordance";
 import { RunRemovals } from "../../modules/safety/takedowns/components/RunRemovals";
@@ -25,6 +26,7 @@ import {
   retractEntryAction,
   setUsefulAction,
   shouldPromptForVerdictQuery,
+  uploadPhotoAction,
   viewerUnitsQuery,
 } from "../../modules/feed/functions";
 import { BelledLayout } from "../../modules/notifications/components/BelledLayout";
@@ -82,6 +84,8 @@ function EntryDetailPage() {
         setUseful={setUsefulAction}
         noticeBand={NoticeBand}
         deletePhoto={deleteEntryPhotoAction}
+        uploadPhoto={uploadPhotoAction}
+        renderPhotoStep={photoBlurStep}
         reportAffordance={
           <ReportAffordance
             subject={{

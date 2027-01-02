@@ -24,6 +24,7 @@ import {
   unconfirmed,
   withBell,
 } from "./feed-fixtures";
+import { keepAsPicked } from "../photo-steps";
 import { expectTheColumn } from "../ui/the-column";
 
 /**
@@ -227,6 +228,7 @@ function entry(isUnderReview: boolean): Entry {
     createdAt: 1_755_000_000,
     items: [],
     photoKeys: [],
+    photosBeingChecked: undefined,
     tags: [],
     usefulCount: 0,
     conditions: undefined,
@@ -242,6 +244,8 @@ async function detailFor(isUnderReview: boolean) {
     <EntryDetail
       noticeBand={NoticeBand}
       deletePhoto={() => Promise.resolve()}
+      uploadPhoto={() => Promise.resolve({ key: "k" })}
+      renderPhotoStep={keepAsPicked}
       units={MILES}
       entry={entry(isUnderReview)}
       viewerId="01USER"

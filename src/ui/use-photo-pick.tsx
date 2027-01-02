@@ -18,9 +18,14 @@ import { useReturnFocus } from "./use-return-focus";
 export function usePhotoPick({
   renderPhotoStep,
   onReady,
+  note,
 }: {
   renderPhotoStep: PhotoStep;
   onReady: (file: File) => void;
+  /**
+  The step's note, above Use this photo (`PhotoStep`).
+  */
+  note?: string | undefined;
 }): {
   /**
   True while the step holds a file, so the well can say it is busy.
@@ -93,6 +98,7 @@ export function usePhotoPick({
           () => {
             close(announce);
           },
+          note,
         )}
       </Sheet>
     ),

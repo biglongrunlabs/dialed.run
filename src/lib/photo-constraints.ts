@@ -94,13 +94,31 @@ function megabyte(): number {
  * feed module. A second copy in the step is how a PDF got past it.
  */
 export function photoProblem(file: File): string | undefined {
-  if (!isAllowedPhotoType(file.type)) {
-    return `Photos must be ${photoFormatWords()}.`;
-  }
-  if (file.size > maxPhotoBytes()) {
-    return `That photo is over ${String(maxPhotoBytes() / megabyte())} MB. Pick a smaller one.`;
-  }
+  if (!isAllowedPhotoType(file.type)) return photoTypeRefused();
+  if (file.size > maxPhotoBytes()) return photoTooLarge();
   return undefined;
+}
+
+/**
+What a runner is told of a file that is not a photo we take.
+*/
+export function photoTypeRefused(): string {
+  return `Photos must be ${photoFormatWords()}.`;
+}
+
+/**
+What a runner is told of a photo over the byte limit.
+*/
+export function photoTooLarge(): string {
+  return `That photo is over ${String(maxPhotoBytes() / megabyte())} MB. Pick a smaller one.`;
+}
+
+/**
+ * The sentence once a kit holds all the photos it can (owner, 2026-12-24
+ * for the app, 2027-01-01 for the website).
+ */
+export function kitPhotosFull(): string {
+  return `This kit already has ${String(maxPhotosPerEntry)} photos, the most it can hold.`;
 }
 
 /**

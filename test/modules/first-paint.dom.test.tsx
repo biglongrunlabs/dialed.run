@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { keepAsPicked } from "../photo-steps";
 import { EntryDetail } from "../../src/modules/feed/entries/components/EntryDetail";
 import { NoticeBand } from "../../src/modules/safety/notices/components/NoticeBand";
 import { Feed } from "../../src/modules/feed/following/components/Feed";
@@ -64,6 +65,8 @@ describe("the status region on first paint", () => {
       <EntryDetail
         noticeBand={NoticeBand}
         deletePhoto={() => Promise.resolve()}
+        uploadPhoto={() => Promise.resolve({ key: "k" })}
+        renderPhotoStep={keepAsPicked}
         units={MILES}
         viewerId="01STRANGER"
         shouldPromptVerdict={false}
@@ -87,6 +90,7 @@ describe("the status region on first paint", () => {
           createdAt: NOW,
           items: [],
           photoKeys: [],
+          photosBeingChecked: undefined,
           tags: [],
           usefulCount: 0,
           conditions: undefined,

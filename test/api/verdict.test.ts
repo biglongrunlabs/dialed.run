@@ -316,6 +316,44 @@ describe("GET /v1/kits/{kitId}", () => {
     });
   });
 
+  it("tells only its own runner which photos are still being checked", async () => {
+    const { author, kitId, shown } = await wornKit();
+    const photoId = newUlid();
+    await db.insert(entryPhotos).values({
+      id: photoId,
+      entryId: kitId,
+      photoKey: `entries/${author.userId}/${kitId}/${photoId}`,
+      position: 1,
+      screenStatus: "pending",
+    });
+    const waiting = `/v1/kits/${kitId}/photos/${photoId}`;
+    const path = `/v1/kits/${kitId}`;
+    // Each is one of `photos`, by the same path.
+    expect(await bodyOf(path, author.bearer)).toMatchObject({
+      data: {
+        photos: [...shown.photos, waiting],
+        photosBeingChecked: [waiting],
+      },
+    });
+    const reader = await confirmed();
+    expect(await bodyOf(path, reader.bearer)).toStrictEqual({ data: shown });
+    // Signed out, there is no kit to read at all.
+    const signedOut = await call(path, "no-such-session");
+    expect(signedOut.status).toBe(401);
+    expect(JSON.stringify(signedOut.body)).not.toContain("BeingChecked");
+
+    // Once screening has answered, the field goes.
+    await db
+      .update(entryPhotos)
+      .set({ screenStatus: "pass" })
+      .where(eq(entryPhotos.id, photoId));
+    const after = await bodyOf(path, author.bearer);
+    expect(after).toMatchObject({
+      data: { photos: [...shown.photos, waiting] },
+    });
+    expect(after).not.toHaveProperty(["data", "photosBeingChecked"]);
+  });
+
   it("answers a private kit to a stranger, and no kit, as one that is not there", async () => {
     const { userId } = await signedIn();
     const stranger = await signedIn();

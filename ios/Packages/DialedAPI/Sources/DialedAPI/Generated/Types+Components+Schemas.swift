@@ -9863,6 +9863,8 @@ extension Components {
                 internal var effort: Components.Schemas.Kit.DataPayload.EffortPayload?
                 /// - Remark: Generated from `#/components/schemas/Kit/data/revision`.
                 internal var revision: Swift.Int?
+                /// - Remark: Generated from `#/components/schemas/Kit/data/photosBeingChecked`.
+                internal var photosBeingChecked: [Swift.String]?
                 /// Creates a new `DataPayload`.
                 ///
                 /// - Parameters:
@@ -9888,6 +9890,7 @@ extension Components {
                 ///   - pieces:
                 ///   - effort:
                 ///   - revision:
+                ///   - photosBeingChecked:
                 internal init(
                     id: Swift.String,
                     runId: Swift.String,
@@ -9910,7 +9913,8 @@ extension Components {
                     visibility: Components.Schemas.Kit.DataPayload.VisibilityPayload,
                     pieces: Components.Schemas.Kit.DataPayload.PiecesPayload,
                     effort: Components.Schemas.Kit.DataPayload.EffortPayload? = nil,
-                    revision: Swift.Int? = nil
+                    revision: Swift.Int? = nil,
+                    photosBeingChecked: [Swift.String]? = nil
                 ) {
                     self.id = id
                     self.runId = runId
@@ -9934,6 +9938,7 @@ extension Components {
                     self.pieces = pieces
                     self.effort = effort
                     self.revision = revision
+                    self.photosBeingChecked = photosBeingChecked
                 }
                 internal enum CodingKeys: String, CodingKey {
                     case id
@@ -9958,6 +9963,7 @@ extension Components {
                     case pieces
                     case effort
                     case revision
+                    case photosBeingChecked
                 }
             }
             /// - Remark: Generated from `#/components/schemas/Kit/data`.

@@ -1,3 +1,4 @@
+export { isAwaitingScreening } from "./awaiting";
 export { classifierFromEnv } from "./classifier/from-env";
 export { MODERATION_MODEL, moderationAnswer } from "./classifier/moderation";
 export { retryPendingScreenings } from "./retry";

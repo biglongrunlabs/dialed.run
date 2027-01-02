@@ -76,6 +76,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     createdAt: 1_755_000_000,
     items: [],
     photoKeys: [],
+    photosBeingChecked: undefined,
     tags: [],
     usefulCount: 0,
     conditions: undefined,

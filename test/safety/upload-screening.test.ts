@@ -483,6 +483,42 @@ describe("what the screening verdict keeps off a stranger's screen", () => {
 
     expect(asStranger?.photoKeys).toEqual([]);
     expect(asAuthor?.photoKeys).toHaveLength(1);
+    // Screening has answered for it.
+    expect(asAuthor?.photosBeingChecked).toStrictEqual([]);
+  });
+
+  it("tells only the author which photo screening has not answered for (Round 74 · 441)", async () => {
+    const author = await makeUser();
+    const runId = await makeRun({ userId: author });
+    const entryId = await makeEntry({
+      userId: author,
+      runId,
+      audience: "world",
+    });
+    const added = (classify: Classify) =>
+      uploadPhoto(
+        {
+          idempotencyKey: newUlid(),
+          userId: author,
+          entryId,
+          contentType: "image/jpeg",
+          bytes: PHOTO_BYTES,
+        },
+        { classify },
+      );
+    const passed = await added(() =>
+      Promise.resolve({ flagged: false, scores: scores() }),
+    );
+    const waiting = await added(() => Promise.reject(new Error("down")));
+
+    const asAuthor = await getEntryDetail(entryId, author);
+    expect(asAuthor?.photoKeys).toStrictEqual([passed, waiting]);
+    expect(asAuthor?.photosBeingChecked).toStrictEqual([waiting]);
+    for (const viewer of [await makeUser(), undefined]) {
+      const seen = await getEntryDetail(entryId, viewer);
+      expect(seen?.photoKeys).toStrictEqual([passed]);
+      expect(seen?.photosBeingChecked).toBeUndefined();
+    }
   });
 });
 

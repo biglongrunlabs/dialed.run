@@ -24,6 +24,7 @@ import {
   withBell,
 } from "./feed-fixtures";
 import { useUnconfirmedRefusal } from "../../src/ui/unconfirmed-refusal";
+import { keepAsPicked } from "../photo-steps";
 import { bracketed } from "../ui/bracketed";
 import { expectTheColumn } from "../ui/the-column";
 import { drawnText, saidText } from "./spoken-text";
@@ -56,6 +57,7 @@ function entry(overrides: Partial<Entry> = {}): Entry {
     createdAt: 1_755_000_000,
     items: [],
     photoKeys: [],
+    photosBeingChecked: undefined,
     tags: [],
     usefulCount: 0,
     conditions: undefined,
@@ -121,6 +123,8 @@ function detail({
     <EntryDetail
       noticeBand={NoticeBand}
       deletePhoto={() => Promise.resolve()}
+      uploadPhoto={() => Promise.resolve({ key: "k" })}
+      renderPhotoStep={keepAsPicked}
       units={MILES}
       entry={entry(overrides)}
       viewerId={"viewerId" in options ? options.viewerId : "01STRANGER"}
@@ -575,6 +579,8 @@ function AfterDelete({
         });
         return Promise.resolve();
       }}
+      uploadPhoto={() => Promise.resolve({ key: "k" })}
+      renderPhotoStep={keepAsPicked}
       units={MILES}
       entry={entry({ photoKeys })}
       viewerId={OWNER}
@@ -920,6 +926,10 @@ describe("EntryDetail: Change pieces (Round 65 · 380, #1258)", () => {
     // At the foot of the kit's list, before its tags.
     expect(partsInOrder()).toStrictEqual([
       "owner-meta",
+      "own-photos",
+      "photos-foot",
+      // The blur step's sheet, closed until a photo is picked.
+      "sheet-header",
       "run-strip",
       "kit",
       "kit-foot",
@@ -990,6 +1000,10 @@ describe("EntryDetail: Useful and Report", () => {
     // is theirs too, to change the pieces (Round 65 · 380).
     expect(partsInOrder()).toStrictEqual([
       "owner-meta",
+      "own-photos",
+      "photos-foot",
+      // The blur step's sheet, closed until a photo is picked.
+      "sheet-header",
       "run-strip",
       "kit-foot",
     ]);

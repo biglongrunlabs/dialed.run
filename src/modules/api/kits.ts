@@ -299,6 +299,23 @@ export async function addKit({
   return new Created(made, `/v1/kits/${id}`);
 }
 
+function kitPhotoPath(kitId: string, key: string): string {
+  return `/v1/kits/${kitId}/photos/${entryPhotoIdOf(key)}`;
+}
+
+/**
+ * The photos still being checked, for the kit's own runner (#2614). None
+ * is left out, not listed as none.
+ */
+function beingCheckedOf(
+  kitId: string,
+  keys: readonly string[] = [],
+): string[] | undefined {
+  return keys.length === 0
+    ? undefined
+    : keys.map((key) => kitPhotoPath(kitId, key));
+}
+
 /**
 What a kit says on its own or in the feed, as `viewerId` sees it.
 */
@@ -323,9 +340,7 @@ export function kitCardOf(
     verdict: verdict === undefined ? undefined : verdictWordOf(verdict),
     // A tag the app does not know is left out, as D leaves it out.
     tags: entryTags.filter((tag) => entry.tags.includes(tag)),
-    photos: entry.photoKeys.map(
-      (key) => `/v1/kits/${id}/photos/${entryPhotoIdOf(key)}`,
-    ),
+    photos: entry.photoKeys.map((key) => kitPhotoPath(id, key)),
     usefulCount: entry.usefulCount,
     markedUseful: entry.viewerHasReacted,
     underReview: entry.underReview,
@@ -353,6 +368,7 @@ export async function oneKit({
       })),
       effort: kit.effort,
       revision: kit.revision,
+      photosBeingChecked: beingCheckedOf(kit.id, kit.photosBeingChecked),
     },
   };
 }

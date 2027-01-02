@@ -20,8 +20,11 @@ import { newUlid } from "../../../lib/ids";
 import { columnQuery, firstColumnWhere } from "../../../lib/sql/keyed-read";
 import { nowSeconds } from "../../../lib/now";
 import {
+  kitPhotosFull,
   photoLimitReached,
   photosStillHeld,
+  photoTooLarge,
+  photoTypeRefused,
   isAllowedPhotoType,
   maxPhotoBytes,
   maxPhotosPerEntry,
@@ -83,10 +86,7 @@ function db() {
 export class InvalidPhotoError extends PhotoRefusedError {}
 
 function kitIsFull(): InvalidPhotoError {
-  return new InvalidPhotoError(
-    `at most ${String(MAX_PHOTOS_PER_ENTRY)} photos per entry`,
-    { reason: "kit-full" },
-  );
+  return new InvalidPhotoError(kitPhotosFull(), { reason: "kit-full" });
 }
 
 export interface UploadPhotoInput {
@@ -123,10 +123,10 @@ export async function uploadPhoto(
   { classify, publish, report = captureException }: UploadPhotoOptions = {},
 ): Promise<string> {
   if (!isAllowedPhotoType(input.contentType)) {
-    throw new InvalidPhotoError("unsupported photo type", { reason: "type" });
+    throw new InvalidPhotoError(photoTypeRefused(), { reason: "type" });
   }
   if (input.bytes.byteLength > maxPhotoBytes()) {
-    throw new InvalidPhotoError("photo too large", { reason: "too-large" });
+    throw new InvalidPhotoError(photoTooLarge(), { reason: "too-large" });
   }
   // Read from the header, before anything decodes it (task 128 · SAF-2,
   // register R-3): a 10 MB file can decode to ~96 MB, and the isolate has
@@ -234,36 +234,38 @@ export async function uploadPhoto(
 }
 
 /**
- * `uploadPhoto` as the attach screen hears it: the key, or the sentence
- * for a runner whose day's photo uploads are used up (SA-M14), or whose
- * last photos are still being checked, which the photo row shows in
- * place of "Not sent", as the garment's photo does. Anything else still
- * throws. `refused` is why, for the app's API (design 393), which answers
- * through this too.
+ * An upload the pipeline refused, as an answer: the sentence the screen
+ * shows, and why (design 393), which says whether another photo would do.
  */
-export async function uploadPhotoAnswer({
-  file,
-  ...input
-}: Omit<UploadPhotoInput, "bytes"> & { readonly file: File }): Promise<
-  { key: string } | { refusal: string; refused: UploadRefusal }
-> {
+export type RefusedUpload = Readonly<{
+  refusal: string;
+  refused: UploadRefusal;
+}>;
+
+/**
+ * `uploadPhoto` as a screen hears it: the key, or why the photo was
+ * refused, which sending it again cannot change (Round 74 · 441). A form
+ * `photoUploadFrom` has already refused is answered with that. Anything
+ * else still throws. The app's API answers through this too, from
+ * `refused`.
+ */
+export async function uploadPhotoAnswer(
+  sent: RefusedUpload | (Omit<UploadPhotoInput, "bytes"> & { file: File }),
+): Promise<RefusedUpload | { key: string }> {
+  if ("refused" in sent) {
+    return { refusal: sent.refusal, refused: sent.refused };
+  }
+  const { file, ...input } = sent;
   try {
     return {
       key: await uploadPhoto({ ...input, bytes: await file.arrayBuffer() }),
     };
   } catch (error: unknown) {
-    if (error instanceof InvalidPhotoError && isSaidInTheRow(error.refusal)) {
+    if (error instanceof InvalidPhotoError) {
       return { refusal: error.message, refused: error.refusal };
     }
     throw error;
   }
-}
-
-/**
-Whether the photo row says this refusal in its own words.
-*/
-function isSaidInTheRow({ reason }: UploadRefusal): boolean {
-  return reason === "day-limit" || reason === "held";
 }
 
 /**
@@ -534,7 +536,7 @@ function partRefusal(problem: FilePartProblem): InvalidPhotoError {
   > = {
     "not-form-data": ["expected multipart form data", { reason: "unreadable" }],
     missing: ["no photo in upload", { reason: "unreadable" }],
-    "too-large": ["photo too large", { reason: "too-large" }],
+    "too-large": [photoTooLarge(), { reason: "too-large" }],
   };
   return new InvalidPhotoError(...refusals[problem]);
 }
@@ -542,13 +544,18 @@ function partRefusal(problem: FilePartProblem): InvalidPhotoError {
 /**
  * Pulls a photo upload out of a multipart body. The size is checked against the
  * *declared* size, so an oversized upload is refused before its bytes are
- * copied out of the form.
+ * copied out of the form: an answer, since its runner can pick another. A
+ * body with no photo in it is no upload, and throws.
  */
 export function photoUploadFrom(
   input: unknown,
-): z.infer<typeof uploadPhotoFields> & { file: File } {
+): (z.infer<typeof uploadPhotoFields> & { file: File }) | RefusedUpload {
   const part = filePartFrom(input, "photo", maxPhotoBytes());
-  if (!part.ok) throw partRefusal(part.problem);
+  if (!part.ok) {
+    const error = partRefusal(part.problem);
+    if (part.problem !== "too-large") throw error;
+    return { refusal: error.message, refused: error.refusal };
+  }
   const { file, form } = part;
   const fields = uploadPhotoFields.parse({
     entryId: form.get("entryId"),
