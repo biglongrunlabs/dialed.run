@@ -67,9 +67,25 @@ function watch(command: string, start?: string) {
   };
 }
 
-const FIRST_RUN = "cp low now; sleep 0.6";
-const MUTANTS =
-  "echo 'INFO DryRunExecutor Initial test run succeeded. Ran 9 tests' >stryker.log; cp lower now; sleep 0.6";
+/**
+ * Holds the command until the script has a sample of this phase with this
+ * many GB available, so each change comes after the sample before it, however
+ * busy the machine is. It gives up after about 20 s, and the test then fails.
+ */
+function untilSampled(phase: string, available: number): string {
+  const sample = ` ${phase} ${String(available * GB)} `;
+  return `for i in $(seq 400); do grep -q '${sample}' tmp.* && break; sleep 0.05; done`;
+}
+
+const FIRST_RUN = `cp low now; ${untilSampled("first", 6)}`;
+const MUTANTS = [
+  "echo 'INFO DryRunExecutor Initial test run succeeded. Ran 9 tests' >stryker.log",
+  // The memory drops only once a sample has counted for the mutants: a
+  // sample looks at the log first and at the memory after.
+  untilSampled("mutants", 6),
+  "cp lower now",
+  untilSampled("mutants", 2),
+].join("; ");
 
 describe("a mutation shard's memory", () => {
   it("gives the first run and the mutants a low point each, in the log and the summary", () => {

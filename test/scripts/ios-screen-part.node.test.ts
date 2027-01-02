@@ -109,8 +109,24 @@ describe("the three parts of CI's screen tests", () => {
   });
 
   it("are all run by ios.yml, and there is no fourth", () => {
-    expect(readFileSync(WORKFLOW, "utf8")).toContain("part: [1, 2, 3]");
+    expect(readFileSync(WORKFLOW, "utf8")).toContain("|| '[1, 2, 3]')");
     expect(part("4").status).toBe(3);
+  });
+});
+
+describe("the night's part, at the largest text size", () => {
+  it("is every suite that checks a screen, and ios.yml runs it", () => {
+    const suites = screenSuites();
+    const checking = globSync(`${UITESTS}/**/*.swift`)
+      .filter((file) => !/\/(?:Scratch|Support)\//u.test(file))
+      .filter((file) => /\bcheckScreen\(/u.test(readFileSync(file, "utf8")))
+      .flatMap((file) => suitesOf(file))
+      .filter((suite) => suites.has(suite));
+    const largest = named("largest", "-only-testing");
+    expect(largest).not.toStrictEqual([]);
+    expect(new Set(largest)).toStrictEqual(new Set(checking));
+    expect(largest).toHaveLength(checking.length);
+    expect(readFileSync(WORKFLOW, "utf8")).toContain(`'["largest"]'`);
   });
 });
 

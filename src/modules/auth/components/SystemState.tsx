@@ -187,11 +187,13 @@ export function NotFoundState({
   */
   subject?: NotFoundSubject | undefined;
 }>): JSX.Element {
+  const said = useSaidOnArrival(`${NOT_FOUND_HEADING}.`);
   return (
     <SystemFrame
       signedIn={signedIn}
       loadBell={loadBell}
       width={subject?.width}
+      said={said}
       lightsNoTab
     >
       <section
@@ -212,7 +214,7 @@ export function NotFoundState({
           <PhoneBell />
         </div>
         <h1 className="m-0 font-display text-display uppercase">
-          Nothing here
+          {NOT_FOUND_HEADING}
         </h1>
         <p className="m-0 text-body">{subject?.sentence ?? NOT_FOUND_LINE}</p>
         <WayOut signedIn={signedIn} subject={subject} />
@@ -221,9 +223,16 @@ export function NotFoundState({
   );
 }
 
+const NOT_FOUND_HEADING = "Nothing here";
+
 const NOT_FOUND_LINE =
   "This page doesn't exist, or its runner made it private.";
 
+/**
+ * The way on. Its links match exactly, as `BackToCloset` does: a missing
+ * piece's path is under the closet's, and Link calls a prefix match the
+ * "current page" (#2563).
+ */
 function WayOut({
   signedIn,
   subject,
@@ -233,13 +242,17 @@ function WayOut({
 }>): JSX.Element {
   if (subject !== undefined) {
     return (
-      <Link to={subject.to} className={WAY_OUT_CLASS}>
+      <Link
+        to={subject.to}
+        activeOptions={{ exact: true }}
+        className={WAY_OUT_CLASS}
+      >
         {subject.label}
       </Link>
     );
   }
   return signedIn ? (
-    <Link to="/feed" className={WAY_OUT_CLASS}>
+    <Link to="/feed" activeOptions={{ exact: true }} className={WAY_OUT_CLASS}>
       Go to your feed
     </Link>
   ) : (

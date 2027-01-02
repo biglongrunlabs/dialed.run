@@ -23,7 +23,11 @@ public struct AreaCell: View {
         .overlay { RoundedRectangle(cornerRadius: Radius.tight).strokeBorder(.role(.ink)) }
         .overlay {
           if isOn {
-            Icon(.check).foregroundStyle(.role(.ground))
+            // The square is as large at every text size, so the check stops
+            // growing while it still has a margin in it (#2581).
+            Icon(.check)
+              .foregroundStyle(.role(.ground))
+              .dynamicTypeSize(...DynamicTypeSize.accessibility2)
           }
         }
         .frame(width: Height.target, height: Height.target)

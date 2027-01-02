@@ -32,6 +32,10 @@ final class PhoneRunStoreTests {
     return app.store
   }
 
+  private func keptFacts() throws -> String {
+    try String(contentsOf: folder.appending(path: "runs"), encoding: .utf8)
+  }
+
   private func serverRun(
     metres: Double = 10000, kitID: String? = nil, hasVerdict: Bool = false
   ) -> ServerRun {
@@ -222,13 +226,15 @@ final class PhoneRunStoreTests {
     #expect(try await later.runs().map(\.id) == [kitted.id])
     #expect(try await later.runs().map(\.step) == [.verdict])
     #expect(await server.asked == asked + 3)
-    // The run that went after 12 hours left nothing behind.
-    let file = try String(contentsOf: folder.appending(path: "runs"), encoding: .utf8)
-    #expect(!file.contains(old.id.uuidString))
+    let file = try keptFacts()
     #expect(file.contains(kitted.id.uuidString))
     #expect(!file.contains(judged.id.uuidString))
-    // A kit from the web keeps its run past the 12 hours too.
-    #expect(try await launch(at: noonish + 24 * 3600).store.runs().map(\.id) == [kitted.id])
+    // A kit from the web keeps its run past the 12 hours too. The run that
+    // went after them leaves nothing behind once it is no longer held.
+    let nextDay = launch(at: noonish + 24 * 3600).store
+    try await nextDay.refresh()
+    #expect(try await nextDay.runs().map(\.id) == [kitted.id])
+    #expect(try !keptFacts().contains(old.id.uuidString))
   }
 
   @Test func `a kit taken off on the web is asked for again`() async throws {

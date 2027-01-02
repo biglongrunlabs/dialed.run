@@ -1,0 +1,14 @@
+group, id: screen.logInAgain
+text, You were signed out, Log in to continue. Your changes are still here.
+text, You were signed out
+text, Log in to continue. Your changes are still here.
+text, Log in
+text field, Email, value: dana@example.com
+secure text field, Password
+button, Show
+button, Forgot it?, opens the web
+text, Forgot it?
+button, Log in
+text, Log in
+text, Not you?
+button, Sign out

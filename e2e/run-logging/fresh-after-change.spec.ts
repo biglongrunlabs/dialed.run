@@ -10,7 +10,7 @@ import type { Page } from "@playwright/test";
 import { closetDrafts, notifications } from "../../src/db/schema-core";
 import { newUlid } from "../../src/lib/ids";
 import { nowSeconds } from "../../src/lib/now";
-import { expect, test } from "../support/a11y";
+import { type Afterwards, expect, test } from "../support/a11y";
 import { hydrated } from "../support/demo";
 import { withLocalDb } from "../support/local-db";
 import {
@@ -25,18 +25,26 @@ const HELD_MS = 1000;
 
 /**
  * Holds the answer of every read, which is what a page kept from before the
- * change shows in place of.
+ * change shows in place of. A test can end with an answer still held, so once
+ * it is over they are let go and waited for (#2579): one left to the page's
+ * closing fails the test.
  */
-async function holdReads(page: Page): Promise<void> {
+async function holdReads(page: Page, afterwards: Afterwards): Promise<void> {
+  const over = Promise.withResolvers<undefined>();
+  afterwards(async () => {
+    over.resolve(undefined);
+    await page.unrouteAll({ behavior: "wait" });
+  });
   await page.route("**/_serverFn/**", async (route) => {
     if (route.request().method() !== "GET") {
       await route.fallback();
       return;
     }
     const response = await route.fetch();
-    await new Promise((resolve) => {
+    const held = new Promise((resolve) => {
       setTimeout(resolve, HELD_MS);
     });
+    await Promise.race([held, over.promise]);
     await route.fulfill({ response });
   });
 }
@@ -62,7 +70,7 @@ test("a deleted piece is off the closet as soon as it shows, and gone from Back"
   await hydrated(page);
   await follow(page, piece);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete" })
@@ -93,7 +101,7 @@ test("a saved piece shows its new name at once, and Edit opens on it", async ({
   await follow(page, `/closet/edit/${id}`);
   const name = page.getByLabel(/^(?:Name|Model)/u).first();
   await name.fill("New tee");
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
   await expect(page).toHaveURL(`/closet/${id}`);
@@ -120,7 +128,7 @@ test("a deleted run is off Runs as soon as it shows", async ({
   await hydrated(page);
   await follow(page, run);
   await page.getByRole("button", { name: "Delete this run" }).click();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete", exact: true })
@@ -149,7 +157,7 @@ test("a deleted kit is off the runner's profile as soon as it shows", async ({
   await hydrated(page);
   await follow(page, kit);
   await page.getByRole("button", { name: "Delete this kit" }).click();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete kit" })
@@ -189,7 +197,7 @@ test("a kit's new pieces show at once, and Change pieces opens on them", async (
   const newTee = page.getByRole("button", { name: "New tee" });
   await oldTee.click();
   await newTee.click();
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: "Save pieces" }).click();
 
   await expect(page).toHaveURL(`${at.entry}?saved=true`);
@@ -227,7 +235,7 @@ test("a draft added or removed is off the drafts as soon as they show", async ({
   const linkTo = (id: string) => page.locator(`a[href="/closet/drafts/${id}"]`);
 
   await follow(page, `/closet/drafts/${unwanted}`);
-  await holdReads(page);
+  await holdReads(page, afterwards);
   await page.getByRole("button", { name: "Remove draft" }).click();
   await expect(page).toHaveURL("/closet/drafts");
   await expect(linkTo(kept)).toBeVisible();
