@@ -5,6 +5,7 @@ text, Photo not added
 text, Garment saved, photo didn't. Try again?
 text, Your connection dropped.
 button, Try again
+text, Try again
 button, Pick another
 button
 text, Pick another

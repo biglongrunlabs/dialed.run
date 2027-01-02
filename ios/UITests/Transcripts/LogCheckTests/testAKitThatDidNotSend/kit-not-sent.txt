@@ -47,4 +47,5 @@ text, NEXT — DID IT WORK?
 text, It may have saved
 text, Your connection dropped.
 button, Try again
+text, Try again
 button, Not now — leave it in the queue.

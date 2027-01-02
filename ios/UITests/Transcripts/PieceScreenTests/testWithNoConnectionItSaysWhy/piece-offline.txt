@@ -4,6 +4,7 @@ text, Piece
 group, id: screen.pieceDetail
 text, Your connection dropped.
 button, Try again
+text, Try again
 text, Top, Half-zip
 text, Janji Rover Half-zip
 text, :n miles logged, :n of :n runs dialed
