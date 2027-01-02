@@ -37,7 +37,7 @@ function nearestPage(row: HTMLElement): number {
 
 export function PhotoPager({
   photoKeys,
-  beingChecked = [],
+  beingChecked,
   sendingSrc,
   deletePhoto,
   onPhotoDeleted,
@@ -180,7 +180,9 @@ export function PhotoPager({
                     }}
                   />
                 )}
-                {beingChecked.includes(key) ? <CheckingTag /> : undefined}
+                {beingChecked?.includes(key) === true ? (
+                  <CheckingTag />
+                ) : undefined}
               </PhotoSlot>
             </li>
           ))}

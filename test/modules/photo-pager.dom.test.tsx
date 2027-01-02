@@ -157,8 +157,20 @@ describe("PhotoPager", () => {
     rerender(own("blob:new", KEYS.slice(1)));
     expect(pages).toStrictEqual([3, 2]);
 
-    // A second photo is turned to as the first was.
+    fireEvent.click(previousButton() ?? document.body);
+    expect(pages).toStrictEqual([3, 2, 1]);
+    rerender(own("blob:new", KEYS));
+    rerender(own("blob:new", KEYS.slice(1)));
+    expect(pages).toStrictEqual([3, 2, 1]);
+
+    // Nor does it turn the row as it goes.
+    fireEvent.click(previousButton() ?? document.body);
     rerender(own(undefined, KEYS.slice(1)));
+    expect(pages).toStrictEqual([3, 2, 1, 0]);
+    expect(nextButton()).toBeVisible();
+    expect(previousButton()).toBeNull();
+
+    // A second photo is turned to as the first was.
     rerender(own("blob:second", KEYS.slice(1)));
     expect(pages.at(-1)).toBe(2);
     expect(items()).toHaveLength(3);

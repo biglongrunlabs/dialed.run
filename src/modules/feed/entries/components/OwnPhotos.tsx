@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import type { JSX, ReactNode, RefObject } from "react";
+import type { JSX, ReactNode } from "react";
 
 import type { Audience } from "../../../../lib/contracts";
 import { newUlid } from "../../../../lib/ids";
@@ -242,16 +242,17 @@ function useAddedPhoto({
 type AddedPhoto = ReturnType<typeof useAddedPhoto>;
 
 /**
- * What is under the photos: the way to add one, what became of the last
- * one, or nothing, on a run with all it can hold.
+ * What there is to do under the photos: send the last one again, or add
+ * one. Nothing while a refusal is shown, or on a run with all it can hold.
  */
 function footOf(
   { hasFailed, turnedAway }: AddedPhoto,
   count: number,
-): "failed" | "turned-away" | "add" | "none" {
+): "failed" | "add" | undefined {
   if (hasFailed) return "failed";
-  if (turnedAway !== undefined) return "turned-away";
-  return count < maxPhotosPerEntry ? "add" : "none";
+  return turnedAway === undefined && count < maxPhotosPerEntry
+    ? "add"
+    : undefined;
 }
 
 export function OwnPhotos(props: Readonly<OwnPhotosProps>): JSX.Element {
@@ -259,11 +260,10 @@ export function OwnPhotos(props: Readonly<OwnPhotosProps>): JSX.Element {
   const added = useAddedPhoto(props);
   const count = entry.photoKeys.length;
   const foot = footOf(added, count);
-  const groupRef = useRef<HTMLDivElement>(null);
-  useFocusKept(groupRef, foot);
+  useFocusKept(foot);
 
   return (
-    <div ref={groupRef} data-part="own-photos" className="flex flex-col gap-4">
+    <div data-part="own-photos" className="flex flex-col gap-4">
       <PhotoPager
         photoKeys={entry.photoKeys}
         beingChecked={entry.photosBeingChecked}
@@ -296,26 +296,23 @@ export function OwnPhotos(props: Readonly<OwnPhotosProps>): JSX.Element {
  * under the photos, or to the last photo's delete once a run is full. Only
  * when it fell to the page, so a runner who moved on is left where they are.
  */
-function useFocusKept(
-  groupRef: RefObject<HTMLDivElement | null>,
-  foot: ReturnType<typeof footOf>,
-): void {
+function useFocusKept(foot: ReturnType<typeof footOf>): void {
   const last = useRef(foot);
   useEffect(() => {
     if (last.current === foot) return;
     last.current = foot;
     const { activeElement, body } = globalThis.document;
     if (activeElement !== body) return;
-    const band = groupRef.current?.querySelector<HTMLElement>(
-      ':scope [data-part="photos-foot"]',
+    const under = ':scope [data-part="photos-foot"]';
+    const control = body.querySelector<HTMLElement>(
+      `${under} button, ${under} input`,
     );
-    const control = band?.querySelector<HTMLElement>(
-      ":scope button, :scope input",
+    const band = body.querySelector<HTMLElement>(under);
+    const deletes = body.querySelectorAll<HTMLElement>(
+      ':scope [data-part="own-photos"] li button',
     );
-    const deletes =
-      groupRef.current?.querySelectorAll<HTMLElement>(":scope li button");
-    (control ?? band ?? [...(deletes ?? [])].at(-1))?.focus();
-  }, [groupRef, foot]);
+    (control ?? band ?? [...deletes].at(-1) ?? body).focus();
+  }, [foot]);
 }
 
 function AddPhoto({

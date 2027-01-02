@@ -23,7 +23,14 @@ type Entry = OwnPhotosProps["entry"];
 const createObjectURL = vi.fn<(file: Blob | MediaSource) => string>();
 const revokeObjectURL = vi.fn<(url: string) => void>();
 
+/**
+What a handler threw: React hands it to the window, and no test fails for it.
+*/
+const onThrown = vi.fn<(event: ErrorEvent) => void>();
+
 beforeEach(() => {
+  onThrown.mockReset();
+  globalThis.addEventListener("error", onThrown);
   let made = 0;
   createObjectURL.mockReset().mockImplementation(() => {
     made += 1;
@@ -35,7 +42,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  globalThis.removeEventListener("error", onThrown);
   vi.restoreAllMocks();
+  expect(onThrown).not.toHaveBeenCalled();
 });
 
 function jpeg(name = "kit.jpg"): File {
@@ -443,6 +452,22 @@ describe("when the photo did not upload", () => {
     });
   });
 
+  it("is heard from the band once the region says something else", async () => {
+    await page({ start: { photoKeys: ["e/a"] }, uploadPhoto: DROPPED });
+    await userEvent.upload(addPhoto(), jpeg());
+    await waitFor(() => {
+      expect(region()).toHaveTextContent(FAILED);
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete photo 1" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Delete photo" }));
+    await waitFor(() => {
+      expect(region()).toHaveTextContent(/^Photo deleted\.$/u);
+    });
+    expect(screen.getByText(FAILED, { ignore: "[aria-hidden]" })).toBeVisible();
+  });
+
   it("drops it on Remove it, and gives Add photo back", async () => {
     await page({ uploadPhoto: DROPPED });
     await userEvent.upload(addPhoto(), jpeg());
@@ -501,6 +526,8 @@ describe("when the photo is turned away", () => {
       if (foot === null) throw new Error("no band");
       expect(foot.querySelector("button, input")).toBeNull();
       expect(foot.parentElement).toHaveFocus();
+      // From script only: Tab does not stop on it.
+      expect(foot.parentElement).toHaveAttribute("tabindex", "-1");
       expect(screen.queryByLabelText(/Add photo/u)).toBeNull();
       expect(invalidate).not.toHaveBeenCalled();
     },
@@ -550,12 +577,16 @@ describe("when the photo is turned away", () => {
     expect(band()).toHaveTextContent("That photo is over 10 MB.");
   });
 
-  it("does nothing when the picker is dismissed", async () => {
-    const { uploadPhoto } = await page();
-    fireEvent.change(addPhoto(), { target: { files: [] } });
-    expect(band()).toBeNull();
-    expect(uploadPhoto).not.toHaveBeenCalled();
-  });
+  it.each([[[]], [undefined]])(
+    "does nothing when the picker is dismissed with %j",
+    async (files) => {
+      const { uploadPhoto } = await page();
+      Object.defineProperty(addPhoto(), "files", { value: files });
+      fireEvent.change(addPhoto());
+      expect(band()).toBeNull();
+      expect(uploadPhoto).not.toHaveBeenCalled();
+    },
+  );
 
   it("gives Add photo back once a photo is deleted", async () => {
     const { invalidate, onNoneLeft } = await page({
