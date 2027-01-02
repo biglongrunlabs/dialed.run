@@ -1,4 +1,5 @@
 import DialedAPI
+import DialedDesignCore
 import DialedDomain
 import DialedPlatform
 import DialedRunStore
@@ -12,14 +13,30 @@ private actor OneRun: RunStore {
   private(set) var calls: [String] = []
   private var run: LoggableRun?
   private var failure: (any Error)?
+  private var sendFailure: (any Error)?
+  private var isReady = true
   private var isDone = false
 
   init(_ run: LoggableRun?) {
     self.run = run
   }
 
-  func fail(with error: any Error) {
+  func fail(with error: (any Error)?) {
     failure = error
+  }
+
+  func failSend(with error: (any Error)?) {
+    sendFailure = error
+  }
+
+  /// Past the 12 hours: no longer offered to open, while still held to send.
+  func leaveList() {
+    isReady = false
+  }
+
+  /// No longer held on the phone either.
+  func drop() {
+    run = nil
   }
 
   /// Its verdict was given on the web.
@@ -29,15 +46,20 @@ private actor OneRun: RunStore {
 
   func open(_: UUID) async throws -> LoggableRun? {
     try answer("open")
-    return run
+    return isReady ? run : nil
   }
 
   func send(_: UUID, distance: Distance?) async throws -> LoggableRun? {
     try answer(["send", distance.map { "\($0.metres)" }].compactMap(\.self).joined(separator: " "))
-    if let distance {
-      run?.distance = distance
+    if let sendFailure {
+      throw sendFailure
     }
-    run?.serverID = RunID("01KD0000000000000000000000")
+    guard run != nil else { throw NotSendable.notWaiting }
+    if run?.serverID == nil {
+      guard let distance = distance ?? run?.distance else { throw NotSendable.noDistance }
+      run?.distance = distance
+      run?.serverID = RunID("01KD0000000000000000000000")
+    }
     return isDone ? nil : run
   }
 
@@ -63,6 +85,7 @@ private actor OneRun: RunStore {
   }
 }
 
+@MainActor
 struct StoredRunTests {
   /// Tuesday 2026-12-22, 6:04 AM in Chicago, for 48:12.
   private static func waiting(metres: Double?, kitID: String? = nil) -> LoggableRun {
@@ -136,5 +159,58 @@ struct StoredRunTests {
     await store.fail(with: RunRefusal.conflict)
     let stored = try stored(store)
     await #expect(throws: RunRefusal.conflict) { try await stored.open() }
+  }
+
+  @Test func `a run opened before the 12 hours still reopens after them`() async throws {
+    let store = OneRun(Self.waiting(metres: nil))
+    let run = try stored(store)
+    let first = try #require(try await run.open())
+    #expect(first.id == nil)
+    await store.leaveList()
+    // Retrying before a distance was sent keeps the run open.
+    #expect(try await run.open() == first)
+    // A flow that did not open it before the 12 hours still gets nothing.
+    #expect(try await stored(store).open() == nil)
+    #expect(await store.calls.last == "open")
+    // Retrying after the distance was sent finds the run on the server.
+    #expect(try await run.send(Distance(metres: 5000)) == "01KD0000000000000000000000")
+    #expect(try await run.open()?.id == "01KD0000000000000000000000")
+    // Once it is no longer held on the phone either, there is nothing left to log.
+    await store.drop()
+    #expect(try await run.open() == nil)
+  }
+
+  @Test func `a run with a distance that failed to send retries after the 12 hours`() async throws {
+    let store = OneRun(Self.waiting(metres: 10000))
+    await store.failSend(with: APIFailure.unreachable)
+    let run = try stored(store)
+    await #expect(throws: APIFailure.unreachable) { try await run.open() }
+    await store.leaveList()
+    await store.failSend(with: nil)
+    #expect(try await run.open()?.id == "01KD0000000000000000000000")
+  }
+
+  @Test func `trying again after a failed kit load past the 12 hours opens the kit`() async throws {
+    let store = OneRun(Self.waiting(metres: nil))
+    let service = ToldService()
+    let flow = try LogFlowModel(
+      source: stored(store),
+      context: LogContext(
+        service: service, drafts: Drafts { true }, owed: .test(service), askGate: {},
+        pause: { _ in try Task.checkCancellation() }
+      ),
+      makeKey: { "one-key" }
+    )
+    await flow.open()
+    guard case let .distance(step) = flow.step else { Issue.record("not distance"); return }
+    await store.leaveList()
+    step.typed = "5"
+    await step.submit()
+    guard case let .stopped(failure) = flow.step else { Issue.record("not stopped"); return }
+    #expect(failure.canRetry)
+    service.tell { $0.options = [.success(.test())] }
+    await flow.open()
+    guard case let .kit(kit) = flow.step else { Issue.record("not kit"); return }
+    #expect(kit.options == .test())
   }
 }

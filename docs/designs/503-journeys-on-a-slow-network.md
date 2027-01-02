@@ -100,6 +100,9 @@ starts once #2445 is on main, since both change what every spec runs on.
 - `e2e/support/slow-network.ts` holds the calls and waits for quiet;
   `slow-watch.ts` is the watcher in the page. Both ride on `demo.ts`'s `test`,
   on for the `demo` project against the build, and off while recording.
+- **A call the server gives no answer to is named in the run's log** (#2579),
+  with the reason, since the page can only say its connection dropped. A read
+  whose connection was reset is asked for once more; a write never is.
 - **Quiet counts calls too**: no call pending for 250 ms, as well as nothing
   drawn. A loader that makes several calls in a row has none pending for a
   moment between two, and a journey slipped through there.

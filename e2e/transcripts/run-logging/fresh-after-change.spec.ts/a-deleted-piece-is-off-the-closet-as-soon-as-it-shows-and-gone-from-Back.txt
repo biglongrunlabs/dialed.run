@@ -20,6 +20,9 @@ end of listitem, level 1, position 4, set size 4
 end of list
 end of navigation, Main
 link, Find a runner
+link, Notifications
+Notifications
+end of link, Notifications
 button, Log a run
 Log a run
 end of button, Log a run
