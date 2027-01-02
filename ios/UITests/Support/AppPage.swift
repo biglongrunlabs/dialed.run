@@ -201,6 +201,14 @@ struct AppPage {
     }
   }
 
+  /// Fills in the app's own Log in, whose last Return sends it.
+  func fillInLogIn() {
+    field("Email").tapAtRest()
+    field("Email").typeText("runner@example.com\n")
+    XCTAssertTrue(takesKeyboard(secureField("Password")), "Return goes on to Password")
+    secureField("Password").typeText("a long enough password\n")
+  }
+
   /// Logs in on the website, in the browser sheet. The page draws its labels
   /// in capitals, and iOS names its fields as they are drawn.
   func logInOnTheWebsite(as account: SeedClient.Account) {

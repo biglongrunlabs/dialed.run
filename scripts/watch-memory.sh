@@ -12,7 +12,8 @@
 # watching does, and the sampler stops when this script does.
 meminfo="${MEMINFO:-/proc/meminfo}"
 log="${STRYKER_LOG:-stryker.log}"
-samples=$(mktemp) || exec "$@"
+# A template, because macOS's plain mktemp ignores TMPDIR.
+samples=$(mktemp "${TMPDIR:-/tmp}/tmp.XXXXXX") || exec "$@"
 
 # A line a sample: minute, phase, then KB of memory available, of memory in
 # all, and of swap in use.

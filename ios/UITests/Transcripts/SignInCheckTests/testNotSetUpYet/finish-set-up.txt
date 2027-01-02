@@ -1,0 +1,9 @@
+group, id: screen.finishFirst
+text, dialed.run
+text, Finish setting up
+text, A few questions on the website, so the Call knows how you run.
+button, Finish setting up, opens the web
+text, Finish setting up
+group
+button, Sign out
+text, Sign out

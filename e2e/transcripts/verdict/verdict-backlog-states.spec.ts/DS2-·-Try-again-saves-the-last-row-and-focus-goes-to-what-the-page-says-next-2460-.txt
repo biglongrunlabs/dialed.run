@@ -33,7 +33,7 @@ All logged
 paragraph
 Every run has a verdict. Your next one shows up here once it’s logged.
 end of paragraph
-link, Go to your runs, current page
+link, Go to your runs
 status
 Saved :day :month #.
 end of status
