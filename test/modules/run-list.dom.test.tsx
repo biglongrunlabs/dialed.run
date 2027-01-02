@@ -626,6 +626,12 @@ describe("R: the one line, and badges only for exceptions", () => {
       "aria-hidden",
       "true",
     );
+    // A no-break space before the chevron: the badge is a flex box, and a
+    // flex item drops an ordinary space at its edge, which drew
+    // "SET CONDITIONS›" (#1830).
+    expect(drawnText(control)).toBe("Set conditions\u{00A0}›");
+    expect(saidText(control)).toBe("Set conditions");
+    expect(within(control).getByText("›").textContent).toBe("\u{00A0}›");
     // A sibling of the row's link, never inside it.
     expect(control.closest("a")).toBeNull();
   });

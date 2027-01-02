@@ -156,6 +156,9 @@ function responseOf(result: OperationResult): Response {
     case "served": {
       return result.response;
     }
+    case "reported-failure": {
+      return problemResponse("INTERNAL");
+    }
   }
 }
 
