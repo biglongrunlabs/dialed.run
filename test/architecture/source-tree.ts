@@ -209,6 +209,22 @@ export function unwrapped(expression: ts.Expression): ts.Expression {
 }
 
 /**
+ * An array's items: a string's text, any other item as the code writes it,
+ * and those of an array spread in place where they stand.
+ */
+export function itemsOf(array: ts.ArrayLiteralExpression): string[] {
+  return array.elements.flatMap((element) => {
+    const item = unwrapped(
+      ts.isSpreadElement(element) ? element.expression : element,
+    );
+    if (ts.isSpreadElement(element) && ts.isArrayLiteralExpression(item)) {
+      return itemsOf(item);
+    }
+    return [ts.isStringLiteralLike(item) ? item.text : element.getText()];
+  });
+}
+
+/**
 The last name of what is read or called: `insert` of `db.insert`.
 */
 export function lastNameOf(written: ts.Expression): string | undefined {

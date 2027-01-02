@@ -1,0 +1,5 @@
+group, id: screen.update
+text, dialed.run
+text, Update dialed.run
+text, This version can't talk to the website any more. Get the new one from TestFlight.
+button, Open TestFlight

@@ -1,0 +1,20 @@
+group, id: screen.logIn
+text, dialed.run
+text, Log what you wore. Know what to wear next.
+text, Log in
+text, Account closed
+text, This account was closed for breaking the community rules.
+text, Think we got it wrong? Reply to the email we sent you.
+text, Or write to desk@dialed.run.
+text field, Email, value: runner@example.com
+secure text field, Password, value: ••••••••••••••••••••••
+button, Show
+button, Forgot it?, opens the web
+text, Forgot it?
+button, Log in
+text, Log in
+text, New here?
+button, Create an account, opens the web
+text, Create an account
+button, Privacy policy, opens the web
+text, Privacy policy

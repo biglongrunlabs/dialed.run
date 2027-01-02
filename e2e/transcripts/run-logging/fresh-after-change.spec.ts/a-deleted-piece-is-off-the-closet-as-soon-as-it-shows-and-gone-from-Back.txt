@@ -32,7 +32,9 @@ heading, Nothing here, level 1
 paragraph
 That piece isn't in your closet. It may have been deleted.
 end of paragraph
-link, Go to your closet, current page
+link, Go to your closet
 end of main
 status
+Nothing here.
+end of status
 end of document

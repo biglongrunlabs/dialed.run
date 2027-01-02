@@ -15,12 +15,12 @@
  * as a parameter or variable typed `typeof fetch` or defaulted to the
  * global. The sinks are exactly the registry's sink rows, and every such
  * call passes a `signal`, so one timed call in a file does not vouch for
- * another. A row's facts are read against its file: the hosts it names
- * are in the source, the timeout it names is what the file hands
- * `AbortSignal.timeout`, and the file that reads its answer imports it.
- * Each call a row names is in its file, a counted call's receipt is spent
- * where the row says, and every receipt spent in `src` is one a row
- * names.
+ * another. A row's facts are read against its parsed file: the hosts it
+ * names are the only ones the code writes an `https://` address for, the
+ * timeout it names is all the file hands `AbortSignal.timeout`, and the
+ * file that reads its answer imports it. Each call a row names is a
+ * function its file writes, a counted call's receipt is spent where the
+ * row says, and every receipt spent in `src` is one a row names.
  *
  * In the `node` project because it reads the source tree from disk and
  * asks ESLint for its config.
@@ -47,8 +47,10 @@ import {
   membersReadAt,
   namesHolding,
   takenBy,
+  textOf,
+  unwrapped,
+  wordAt,
 } from "./source-tree";
-import { withoutComments } from "./source-text";
 
 const RULE = "no-restricted-globals";
 
@@ -301,6 +303,98 @@ function sourceFiles(): string[] {
     .filter((file) => !file.startsWith("src/db/migrations/"));
 }
 
+/**
+Each value a file hands `AbortSignal.timeout`, once, as it is written.
+*/
+function timeoutsIn(file: ts.SourceFile): Set<string> {
+  return new Set(
+    pickNodes(file, (node) => {
+      if (!ts.isCallExpression(node)) return;
+      const isTimeout = membersReadAt(unwrapped(node.expression)).some(
+        ({ name, of }) => name === "timeout" && of === "AbortSignal",
+      );
+      return isTimeout ? (node.arguments[0]?.getText() ?? "") : undefined;
+    }),
+  );
+}
+
+/**
+Each host the code writes an `https://` address for. One a template fills in
+answers as the text before the hole, which no row names.
+*/
+function hostsIn(file: ts.SourceFile): Set<string> {
+  return new Set(
+    pickNodes(file, wordAt).flatMap((word) =>
+      Array.from(
+        word.matchAll(/https:\/\/([^/?#\s]*)/gu),
+        ([, host = ""]) => host,
+      ),
+    ),
+  );
+}
+
+function isFunction(value: ts.Expression | undefined): boolean {
+  if (value === undefined) return false;
+  const written = unwrapped(value);
+  return ts.isArrowFunction(written) || ts.isFunctionExpression(written);
+}
+
+/**
+The name of each function a file writes out: declared, a method, or held by a
+variable or a key. A type's method, with no body, is not one.
+*/
+function functionsIn(file: ts.SourceFile): Set<string> {
+  return new Set(
+    pickNodes(file, (node) => {
+      if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) {
+        return node.body && node.name && textOf(node.name);
+      }
+      const isHolder =
+        ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node);
+      return isHolder && isFunction(node.initializer)
+        ? textOf(node.name)
+        : undefined;
+    }),
+  );
+}
+
+/**
+The names the deployment's variables have in `src/env/env.d.ts`: each optional
+string a type there declares.
+*/
+function optionalStringsIn(file: ts.SourceFile): Set<string> {
+  return new Set(
+    pickNodes(file, (node) =>
+      ts.isPropertySignature(node) &&
+      node.questionToken !== undefined &&
+      node.type?.kind === ts.SyntaxKind.StringKeyword
+        ? textOf(node.name)
+        : undefined,
+    ),
+  );
+}
+
+/**
+Whether a file takes the platform binding `name` from `src/env`, under any
+name, and uses it.
+*/
+function doesUseBinding(file: ts.SourceFile, name: string): boolean {
+  const locals = new Set(
+    takenBy(file)
+      .filter((taken) => taken.from === "src/env" && taken.name === name)
+      .map(({ local }) => local),
+  );
+  return pickNodes(file, (node) => {
+    if (!ts.isIdentifier(node) || !locals.has(node.text)) return;
+    const { parent } = node;
+    const isNaming =
+      !ts.isShorthandPropertyAssignment(parent) &&
+      "name" in parent &&
+      parent.name === node;
+    return isNaming || ts.isImportSpecifier(parent) ? undefined : node;
+  }).some(Boolean);
+}
+
 function byName(a: string, b: string): number {
   return a.localeCompare(b);
 }
@@ -362,6 +456,10 @@ function read(file: string): string {
   return readFileSync(file, "utf8");
 }
 
+function parsed(file: string): ts.SourceFile {
+  return parse(file, read(file));
+}
+
 describe("the fetch registry", () => {
   const files = sourceFiles();
   // Parsed only where the word appears: a file without it cannot use it.
@@ -414,22 +512,23 @@ describe("the fetch registry", () => {
   });
 
   it.each(rows)("finds %s as its row describes it", (file, row) => {
-    const source = withoutComments(read(file));
-    expect(source).toContain(`AbortSignal.timeout(${row.timeout})`);
-    const hostSource = read(row.hostsIn ?? file);
-    const hosts = row.hosts === "any public host" ? [] : row.hosts;
-    for (const host of hosts) expect(hostSource).toContain(`https://${host}`);
+    const source = parsed(file);
+    expect(timeoutsIn(source)).toStrictEqual(new Set([row.timeout]));
+    if (row.hosts !== "any public host") {
+      const hosts = hostsIn(parsed(row.hostsIn ?? file));
+      expect(hosts).toStrictEqual(new Set(row.hosts));
+    }
     if ("movedBy" in row) {
-      expect(read("src/env/env.d.ts")).toContain(`${row.movedBy}?: string`);
+      expect(optionalStringsIn(parsed("src/env/env.d.ts"))).toContain(
+        row.movedBy,
+      );
     }
     if (row.parsed !== "here") {
       expect(doesImport(row.parsed.by, file)).toBe(true);
     }
-    const calls = callsOf(row);
-    for (const entry of calls) {
-      for (const name of entry.names) {
-        expect(source).toMatch(new RegExp(String.raw`\b${name}\b`, "u"));
-      }
+    const written = functionsIn(source);
+    for (const entry of callsOf(row)) {
+      for (const name of entry.names) expect(written).toContain(name);
       if (isCounted(entry)) {
         expect(spends(entry.spentIn ?? file)).toContain(entry.counted);
       }
@@ -459,12 +558,11 @@ describe("the fetch registry", () => {
   it.each(Object.entries(bindingSinks))(
     "reads %s's binding sink against its file",
     (file, row) => {
-      const source = withoutComments(read(file));
-      expect(source).toMatch(new RegExp(String.raw`\b${row.binding}\b`, "u"));
+      const source = parsed(file);
+      expect(doesUseBinding(source, row.binding)).toBe(true);
+      const written = functionsIn(source);
       for (const entry of row.calls) {
-        for (const name of entry.names) {
-          expect(source).toMatch(new RegExp(String.raw`\b${name}\b`, "u"));
-        }
+        for (const name of entry.names) expect(written).toContain(name);
         expect(spends(file)).toContain(entry.counted);
       }
     },
@@ -486,6 +584,90 @@ describe("the fetch registry", () => {
         (library) => manifest.dependencies[library] === undefined,
       ),
     ).toStrictEqual([]);
+  });
+});
+
+function probe(code: string): ts.SourceFile {
+  return parse("src/a/probe.ts", code);
+}
+
+describe("a row's facts", () => {
+  it.each([
+    ["f(u, { signal: AbortSignal.timeout(T) });", ["T"]],
+    ["AbortSignal\n  .timeout(\n    o.ms ?? T,\n  );", ["o.ms ?? T"]],
+    ['AbortSignal["timeout"](T);', ["T"]],
+    [
+      "AbortSignal.timeout(T);\nAbortSignal.timeout(T * 100);",
+      ["T", "T * 100"],
+    ],
+    ['const said = "AbortSignal.timeout(T)"; // AbortSignal.timeout(T)', []],
+    ["other.timeout(T);", []],
+  ])("reads the timeouts of: %s", (code, timeouts) => {
+    expect(timeoutsIn(probe(code))).toStrictEqual(new Set(timeouts));
+  });
+
+  it.each([
+    ['const at = "https://api.one.com";', ["api.one.com"]],
+    ["const at = `https://api.one.com/v1/${id}`;", ["api.one.com"]],
+    [
+      'f("https://api.one.com?a=1", "https://two.com/b");',
+      ["api.one.com", "two.com"],
+    ],
+    [
+      'const at = "https://api.one.com.other.net/v1";',
+      ["api.one.com.other.net"],
+    ],
+    ["const at = `https://${host}/v1`;", [""]],
+    ["// https://api.one.com\nconst at = 1;", []],
+  ])("reads the hosts of: %s", (code, hosts) => {
+    expect(hostsIn(probe(code))).toStrictEqual(new Set(hosts));
+  });
+
+  it.each([
+    "export async function send() {}",
+    "const send = async () => {};",
+    "const api = { async send() {} };",
+    "const api = { send: function () {} };",
+    "class Api { send() {} }",
+  ])("finds the function in: %s", (code) => {
+    expect(functionsIn(probe(code))).toStrictEqual(new Set(["send"]));
+  });
+
+  it.each([
+    'import { send } from "./other";',
+    'throw new Error("send failed");',
+    "interface Api { send(): void }",
+    "const send = 1;",
+    "send();",
+    "// function send() {}",
+  ])("finds no function in: %s", (code) => {
+    expect(functionsIn(probe(code))).toStrictEqual(new Set());
+  });
+
+  it("reads a deployment's variable by its whole name, as an optional string", () => {
+    const names = optionalStringsIn(
+      probe(
+        "interface Env {\n  // OLD_ORIGIN?: string\n  MY_ORIGIN?: string;\n  PORT?: number;\n  KEY: string;\n}",
+      ),
+    );
+    expect(names).toStrictEqual(new Set(["MY_ORIGIN"]));
+  });
+
+  it.each([
+    'import { cache } from "../env";\nconst deps = { edge: cache };',
+    'import { cache } from "../env";\nconst deps = { cache };',
+    'import { cache as edge } from "@/env";\nedge.purge([]);',
+  ])("finds a binding used: %s", (code) => {
+    expect(doesUseBinding(probe(code), "cache")).toBe(true);
+  });
+
+  it.each([
+    'import { cache } from "../env";',
+    'import { cache } from "../env";\nconst deps = { cache: 1 };\ndeps.cache;',
+    'import { cache } from "../other";\ncache.purge([]);',
+    'const said = "cache";',
+  ])("finds no binding used: %s", (code) => {
+    expect(doesUseBinding(probe(code), "cache")).toBe(false);
   });
 });
 

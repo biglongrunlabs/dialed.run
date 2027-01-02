@@ -6,8 +6,9 @@
  * - `a11y-audit-baseline.json` (TEST-05): audit findings a stock Apple
  *   control raises. Only the two descriptions such a control is known to
  *   raise, an exact count, a reason and an issue. The owner adds entries. A
- *   third description, "Text clipped", is for the product link's field alone,
- *   which keeps one line (owner, 2026-12-28, #2463).
+ *   third description, "Text clipped", is for the fields that keep one line:
+ *   the product link's (owner, 2026-12-28, #2463), and Log in's email and
+ *   password (owner, 2026-12-31).
  * - `a11y-coverage.json` (TEST-05): screens no test visits yet, and why.
  * - `quarantine.json` (TEST-11): one test, an issue, and an expiry at most
  *   14 days ahead. An expired entry fails this test on purpose: the test is
@@ -37,9 +38,19 @@ const reasonSchema = z.string().trim().min(1);
 const TEXT_CLIPPED = "Text clipped";
 
 /**
- * Text cut off is the product link's to have, once a state, and no other's.
+The fields that stay on one line at every text size (the owner, 2026-12-28 and
+2026-12-31), by their screen.
+*/
+const ONE_LINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  addByLink: ["Product link, optional"],
+  logIn: ["Email", "Password"],
+  logInAgain: ["Email", "Password"],
+};
+
+/**
+ * Text cut off is a one-line field's to have, once a state, and no other's.
  */
-function isClippedOnlyInTheLink(entry: {
+function isClippedOnlyInAOneLineField(entry: {
   screen: string;
   type: string;
   description: string;
@@ -48,9 +59,9 @@ function isClippedOnlyInTheLink(entry: {
 }): boolean {
   return (
     entry.description !== TEXT_CLIPPED ||
-    (entry.screen === "addByLink" &&
-      entry.type === "textClipped" &&
-      entry.label === "Product link, optional" &&
+    (entry.type === "textClipped" &&
+      entry.label !== null &&
+      (ONE_LINE_FIELDS[entry.screen] ?? []).includes(entry.label) &&
       entry.count === 1)
   );
 }
@@ -71,8 +82,8 @@ function baselineSchema(screens: readonly string[]) {
     reason: reasonSchema,
     issue: issueSchema,
   });
-  const allowed = entry.refine(isClippedOnlyInTheLink, {
-    error: "only the product link's field may have its text cut off",
+  const allowed = entry.refine(isClippedOnlyInAOneLineField, {
+    error: "only a one-line field may have its text cut off",
   });
   return z.array(allowed).refine(
     (entries) => {
@@ -158,16 +169,22 @@ describe("the rules themselves", () => {
     expect(baseline.safeParse([{ ...finding, ...change }]).success).toBe(false);
   });
 
-  it("lets the product link's field cut its text off, and nothing else", () => {
-    const either = baselineSchema(["feed", "addByLink"]);
-    const link = {
+  it.each([
+    ["addByLink", "Product link, optional"],
+    ["logIn", "Email"],
+    ["logIn", "Password"],
+    ["logInAgain", "Email"],
+    ["logInAgain", "Password"],
+  ])("lets %s's one-line field, %s, cut its text off", (screen, label) => {
+    const any = baselineSchema(["feed", "addByLink", "logIn", "logInAgain"]);
+    const field = {
       ...finding,
-      screen: "addByLink",
+      screen,
       type: "textClipped",
       description: "Text clipped",
-      label: "Product link, optional",
+      label,
     };
-    expect(either.safeParse([link]).success).toBe(true);
+    expect(any.safeParse([field]).success).toBe(true);
     for (const change of [
       { screen: "feed" },
       { type: "contrast" },
@@ -175,8 +192,16 @@ describe("the rules themselves", () => {
       { label: "" },
       { count: 2 },
     ]) {
-      expect(either.safeParse([{ ...link, ...change }]).success).toBe(false);
+      expect(any.safeParse([{ ...field, ...change }]).success).toBe(false);
     }
+    // Spelled as JSON, where a finding with no label says null.
+    const unnamed: unknown = JSON.parse(
+      JSON.stringify([{ ...field, label: "" }]).replace(
+        '"label":""',
+        '"label":null',
+      ),
+    );
+    expect(any.safeParse(unnamed).success).toBe(false);
   });
 
   it("refuses the same finding twice", () => {

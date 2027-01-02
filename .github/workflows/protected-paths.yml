@@ -7,7 +7,8 @@ name: Protected paths
 # fallow, Vite, Vitest, Playwright and TypeScript configs (the ESLint and
 # TypeScript ones, `jsconfig.json` among them, in any folder), `.npmrc`,
 # `scripts/`, `test/architecture/`, the iOS audit baseline (what Apple's
-# accessibility audit may find), the Claude settings, the Codex hooks,
+# accessibility audit may find), the accepted breaks of the `/v1` contract
+# (a line there lets one past its check), the Claude settings, the Codex hooks,
 # `wrangler.jsonc` (every merge to main deploys, so its bindings, routes,
 # vars and crons are a production change, #1304), and in package.json
 # everything outside its dependency lists (the
@@ -90,6 +91,7 @@ jobs:
             scripts/.+
             test/architecture/.+
             ios/UITests/a11y-audit-baseline\.json
+            openapi/accepted-breaks\.md
             \.claude/settings\.json
             \.codex/hooks\.json
             wrangler\.jsonc
