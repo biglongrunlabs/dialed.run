@@ -1,12 +1,14 @@
 #!/bin/sh
-# Main's Mutation result, where a coordinator will see it (#876; resilience
-# law 6). Run by `.github/workflows/mutation.yml`'s `main-status` job after
-# every full Mutation run on main, whatever started it:
+# Main's result, where a coordinator will see it (#876; resilience law 6).
+# Run by `.github/workflows/mutation.yml`'s `main-status` job after every full
+# Mutation run on main, whatever started it, and by `ios.yml`'s `night` job
+# after a night at the largest text size (design 528), which names its title:
 #
-#   sh scripts/mutation-main-alert.sh <run id> <success|failure> <commit>
+#   sh scripts/mutation-main-alert.sh <run id> <success|failure> <commit> [title]
 #
-# failure: comments on the open "Mutation is red on main" issue with the
-#          run, the commit and the shards that failed, or opens that issue.
+# failure: comments on the open issue of that title, "Mutation is red on main"
+#          unless one is given, with the run, the commit and the jobs that
+#          failed, or opens that issue.
 # success: closes the open issue, if there is one, saying which run is green.
 #
 # Re-runnable (law 1): a run already named in the issue is not reported
@@ -19,7 +21,23 @@ set -eu
 run=${1:?run id}
 result=${2:?success or failure}
 commit=${3:?commit}
-title="Mutation is red on main"
+title=${4:-Mutation is red on main}
+case "$title" in
+"Mutation is red on main")
+  what="Mutation run" jobs="Mutation score"
+  none="No shard failed: the scopes job or the gate itself did. See the run."
+  advice="Fix forward: a survivor here turns every PR that touches the file red (\`mutation.yml\`'s header)."
+  ;;
+"The largest text is red on main")
+  what="run at the largest text size" jobs="iOS app"
+  none="No screen test ran: the job before them failed. See the run."
+  advice="No pull request runs these tests at that size, so nothing else says so. The run keeps its report and pictures for 3 days."
+  ;;
+*)
+  echo "mutation-main-alert: no such alert: $title" >&2
+  exit 2
+  ;;
+esac
 repo=${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 url="https://github.com/$repo/actions/runs/$run"
 
@@ -60,14 +78,14 @@ failure)
   # The list is a detail of the alert, so a failed read costs the list and
   # not the alert.
   shards=$(gh run view "$run" --repo "$repo" --json jobs --jq '.jobs[]
-    | select(.name | startswith("Mutation score"))
+    | select(.name | startswith("'"$jobs"'"))
     | select(.conclusion != "success" and .conclusion != "skipped")
     | "- \(.name): \(.conclusion) (\(.url))"') ||
-    shards="The failed shards could not be read. See the run."
+    shards="The failed jobs could not be read. See the run."
   body=$(printf '%s\n\n%s\n\n%s\n' \
-    "Main's Mutation run $url went red on $commit." \
-    "${shards:-No shard failed: the scopes job or the gate itself did. See the run.}" \
-    "Fix forward: a survivor here turns every PR that touches the file red (\`mutation.yml\`'s header). This issue closes itself when a run on main is green again.")
+    "Main's $what $url went red on $commit." \
+    "${shards:-$none}" \
+    "$advice This issue closes itself when a run on main is green again.")
   if [ -n "$open" ]; then
     act issue comment "$open" --repo "$repo" --body "$body"
   else
@@ -77,7 +95,7 @@ failure)
   ;;
 success)
   if [ -n "$open" ]; then
-    act issue close "$open" --repo "$repo" --comment "Main's Mutation run $url is green on $commit."
+    act issue close "$open" --repo "$repo" --comment "Main's $what $url is green on $commit."
   else
     echo "main is green and no alert is open"
   fi

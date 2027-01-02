@@ -31,7 +31,8 @@
         "FEAT-02b"
       ],
       "cut": "friends",
-      "status": "open"
+      "status": "shipped",
+      "swiftType": "SignInView"
     },
     {
       "id": "sign-up",
@@ -565,7 +566,8 @@
         "FEAT-03a"
       ],
       "cut": "friends",
-      "status": "open"
+      "status": "shipped",
+      "swiftType": "ClosetView"
     },
     {
       "id": "piece-detail",
@@ -581,7 +583,8 @@
         "FEAT-03a"
       ],
       "cut": "friends",
-      "status": "open"
+      "status": "shipped",
+      "swiftType": "PieceView"
     },
     {
       "id": "piece-photo-edit",
@@ -597,7 +600,8 @@
         "FEAT-03a"
       ],
       "cut": "friends",
-      "status": "open"
+      "status": "shipped",
+      "swiftType": "PiecePhotoEditor"
     },
     {
       "id": "piece-actions",
@@ -629,7 +633,8 @@
         "FEAT-03a"
       ],
       "cut": "friends",
-      "status": "open"
+      "status": "shipped",
+      "swiftType": "AddByLinkView"
     },
     {
       "id": "add-piece-form",
@@ -1000,7 +1005,8 @@
         "FEAT-09a"
       ],
       "cut": "friends",
-      "status": "open"
+      "status": "shipped",
+      "swiftType": "CallScreen"
     },
     {
       "id": "settings",

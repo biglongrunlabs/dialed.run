@@ -22,6 +22,9 @@ public actor PhoneRunStore: RunStore, RunOwnership {
   /// Counts the times the runs were hidden or forgotten, so an answer asked
   /// for before one is never kept or shown after it.
   private var era = 0
+  /// Counts what the runner did to each run here, so an answer asked for
+  /// before it never undoes it (#2266).
+  private var steps: [UUID: Int] = [:]
 
   /// `file` is where the facts are kept. `owner` is the one the intake's
   /// store has.
@@ -44,11 +47,12 @@ public actor PhoneRunStore: RunStore, RunOwnership {
   }
 
   public func refresh() async throws {
-    let waiting = try await Set(intake.ready().map(\.candidate.id))
-    let facts = try kept().filter { waiting.contains($0.key) }
-    // What is left is of runs that went after 12 hours.
+    let ready = try await Set(intake.ready().map(\.candidate.id))
+    let held = try await Set(intake.held().map(\.candidate.id))
+    let facts = try kept().filter { held.contains($0.key) }
+    // What is left is of runs that are held no longer.
     try file.write(facts)
-    for workout in facts.keys {
+    for workout in facts.keys where ready.contains(workout) {
       try await catchUp(workout)
     }
   }
@@ -63,7 +67,7 @@ public actor PhoneRunStore: RunStore, RunOwnership {
 
   public func send(_ workout: UUID, distance: Distance?) async throws -> LoggableRun? {
     let asked = era
-    guard let run = try await intake.open(workout) else { throw NotSendable.notWaiting }
+    guard let run = try await opened(workout) else { throw NotSendable.notWaiting }
     try current(asked)
     if try kept()[workout]?.serverID == nil {
       guard let distance = distance ?? run.candidate.distance else {
@@ -76,15 +80,20 @@ public actor PhoneRunStore: RunStore, RunOwnership {
         facts.metres = distance.metres
       }
     }
-    return try await open(workout)
+    try await catchUp(workout)
+    let sent = try await opened(workout)
+    try current(asked)
+    return try sent.map { try show($0, kept()[workout]) }
   }
 
   public func attached(kit: String, to workout: UUID) async throws {
+    steps[workout, default: 0] += 1
     try change(workout) { $0.kitID = kit }
     try await intake.attachedKit(to: workout)
   }
 
   public func savedVerdict(on workout: UUID) async throws {
+    steps[workout, default: 0] += 1
     try await intake.logged(workout)
     try file.write(kept().filter { $0.key != workout })
   }
@@ -116,6 +125,14 @@ public actor PhoneRunStore: RunStore, RunOwnership {
     try owner.remove()
   }
 
+  /// The run the runner has open, also when its 12 hours ended since.
+  private func opened(_ workout: UUID) async throws -> WaitingRun? {
+    if let run = try await intake.open(workout) {
+      return run
+    }
+    return try await intake.held().first { $0.candidate.id == workout }
+  }
+
   /// A run the server will never take leaves the list. One it takes no more
   /// of today waits for another day.
   private func create(_ run: WaitingRun, _ distance: Distance) async throws -> RunID {
@@ -138,8 +155,10 @@ public actor PhoneRunStore: RunStore, RunOwnership {
   private func catchUp(_ workout: UUID) async throws {
     guard let id = try kept()[workout]?.serverID.flatMap(RunID.init) else { return }
     let asked = era
+    let step = steps[workout]
     guard let answer = try? await Answer(server.run(id)) else { return }
     try current(asked)
+    guard steps[workout] == step else { return }
     guard let run = answer.run, !run.hasVerdict else { return try await savedVerdict(on: workout) }
     try change(workout) { facts in
       facts.metres = run.distance.metres
