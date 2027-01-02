@@ -169,6 +169,61 @@ export function monthDayLabel(
 }
 
 /**
+ * `day`, with its year after it when that is not the year `now` is in, both
+ * read on the zone's own calendar: "Sat Aug 29, 2026" from Jan 1, 2027
+ * there, however few days ago it was (Round 74 #442).
+ */
+function withYear(
+  day: string,
+  epochSeconds: number,
+  timeZone: string | undefined,
+  now: number,
+): string {
+  const year = part(epochSeconds, timeZone, { year: "numeric" });
+  return year === part(now, timeZone, { year: "numeric" })
+    ? day
+    : `${day}, ${year}`;
+}
+
+/**
+ * `dayLabel`, with its year when that is not this year's: "Sat Aug 29", or
+ * "Sat Aug 29, 2026". Said as it is drawn. For a run read on its own, a
+ * page or a post; a list whose headings carry the year keeps `dayLabel`.
+ *
+ * `now` is handed in, read once where the page is loaded, so the server and
+ * the browser agree on the year.
+ */
+export function dayLabelWithYear(
+  epochSeconds: number,
+  timeZone: string | undefined,
+  now: number,
+): string {
+  return withYear(
+    dayLabel(epochSeconds, timeZone),
+    epochSeconds,
+    timeZone,
+    now,
+  );
+}
+
+/**
+ * `monthDayLabel`, with its year when that is not this year's: "Sep 12", or
+ * "Sep 12, 2025". `now` is `dayLabelWithYear`'s.
+ */
+export function monthDayLabelWithYear(
+  epochSeconds: number,
+  timeZone: string | undefined,
+  now: number,
+): string {
+  return withYear(
+    monthDayLabel(epochSeconds, timeZone),
+    epochSeconds,
+    timeZone,
+    now,
+  );
+}
+
+/**
  * The day as a sentence says it — "Sat, Aug 29", with the comma en-US
  * prose puts after the weekday.
  */
