@@ -7,7 +7,8 @@
 # scripts/e2e-ci-plan.ts, so a step CI adds runs here as well. The only
 # differences from CI: the machine setup steps are skipped (checkout,
 # setup-node, `npm ci`, the Playwright install), and the app runs on a free
-# port, with CI's `localhost:3000` in `.dev.vars` moved to it. Each leg
+# port, with CI's `localhost:3000` in `.dev.vars` moved to it, and logs why
+# it restarts, if it does (`NODE_DEBUG`, below). Each leg
 # starts from a fresh local D1, as each CI job does. This worktree's own
 # `.wrangler/state` and `.dev.vars` are set aside and put back afterwards.
 # Recorded demo videos in test-results/ are copied out first, because any
@@ -108,6 +109,10 @@ elapsed() {
   seconds=$(($(date +%s) - $1))
   printf '%dm%02ds' $((seconds / 60)) $((seconds % 60))
 }
+
+# The Cloudflare plugin restarts the dev server without a word; with this it
+# names the file it restarted for (#2567).
+export NODE_DEBUG=@cloudflare:vite-plugin
 
 red=""
 legs=""

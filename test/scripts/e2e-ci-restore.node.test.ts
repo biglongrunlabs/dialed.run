@@ -7,7 +7,8 @@
  *
  * The script, git and the files are real. A stub `npx` writes the plan
  * that scripts/e2e-ci-plan.ts would: one leg of one step, which writes its
- * own `.dev.vars` as CI's does and exits as the test says.
+ * own `.dev.vars` as CI's does, notes the `NODE_DEBUG` it was given and
+ * exits as the test says.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -38,7 +39,7 @@ for plan; do :; done
 echo 4123 >"$plan/port"
 echo dev >"$plan/legs"
 mkdir "$plan/dev"
-printf '# the step\\necho CI=true >.dev.vars\\nexit %s\\n' "$STEP_EXIT" >"$plan/dev/01.sh"
+printf '# the step\\necho CI=true >.dev.vars\\necho "$NODE_DEBUG" >node-debug\\nexit %s\\n' "$STEP_EXIT" >"$plan/dev/01.sh"
 `;
 
 /**
@@ -93,6 +94,7 @@ function machine() {
         killSignal: "SIGKILL",
       }),
     kept: () => readdirSync(path.join(lane, ".wrangler")),
+    nodeDebug: () => readFileSync(path.join(lane, "node-debug"), "utf8"),
   };
 }
 
@@ -125,5 +127,15 @@ describe("e2e:ci's restore", () => {
 
     expect(kept()).toStrictEqual([]);
     expect(readFileSync(laneVars, "utf8")).toBe(OWN_VARS);
+  });
+});
+
+describe("e2e:ci's steps", () => {
+  it("run with the Cloudflare plugin's debug log on, which names the file a dev server restarted for (#2567)", () => {
+    const { run, nodeDebug } = machine();
+
+    expect(run(0)).toMatchObject({ status: 0, stderr: "" });
+
+    expect(nodeDebug()).toBe("@cloudflare:vite-plugin\n");
   });
 });
