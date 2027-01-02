@@ -93,11 +93,11 @@ function isLateTry(age: number): boolean {
 
 /**
  * Resolved means "this run's conditions are settled" — a real observation
- * or a temperature a human typed. Both callers below need the same answer
- * and it was written out twice; the two copies are what would let a third
- * status join one of them and not the other.
+ * or a temperature a human typed. Its callers need the same answer, and
+ * it was once written out twice: copies are what would let a third status
+ * join one of them and not the other.
  */
-function isResolved(status: WeatherStatus): boolean {
+export function isResolved(status: WeatherStatus): boolean {
   return status === "attached" || status === "manual";
 }
 
@@ -105,6 +105,8 @@ function isResolved(status: WeatherStatus): boolean {
  * Write a run's weather status. A run that resolves — fetched, or a band
  * its runner typed — is off the Desk's Gave up in the same batch (R-119),
  * whichever path resolved it: the hourly cron, an operator's Retry, R2b.
+ * The removal is held to the same start and length as the status (#2569):
+ * a run moved meanwhile is not resolved, and its move may be undone.
  *
  * The same batch writes weather's half of the run's copy in core
  * (`run_conditions`, D-175), so a settled run and its copy are one fact.
@@ -117,25 +119,21 @@ async function setStatus(
   sampled?: SampledTimes,
 ): Promise<void> {
   const db = primaryCoreDb();
-  // batch-unguarded -- a run retimed while its hours were fetched stays
-  // `pending` (design 278): the hourly cron settles it for the hours it now
-  // has, and the copy beside it is held to the same times
+  const atSampled = and(eq(runs.id, runId), stillAt(sampled));
+  // batch-unguarded -- a run retimed while its hours were fetched is left as
+  // it is (design 278), and so are its Gave up row and its copy, which are
+  // held to the same times
   const update = db
     .update(runs)
     .set({ weatherStatus: status })
-    .where(
-      and(
-        eq(runs.id, runId),
-        stillAt(sampled),
-        isResolved(status) ? undefined : stillOwed(),
-      ),
-    );
+    .where(and(atSampled, isResolved(status) ? undefined : stillOwed()));
   if (!isResolved(status)) {
     await update;
     return;
   }
   const copy = await weatherHalfStatements(db, runId, sampled);
-  await db.batch([update, gaveUpClear(db, "weather", runId), ...copy]);
+  const resolved = db.select({ id: runs.id }).from(runs).where(atSampled);
+  await db.batch([update, gaveUpClear(db, "weather", resolved), ...copy]);
 }
 
 /**

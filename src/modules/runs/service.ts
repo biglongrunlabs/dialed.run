@@ -24,6 +24,7 @@ import { answeredRow, keyRow, keyedRow, keyedTarget } from "../ops/create-keys";
 import { guarded, runGuarded } from "../../lib/sql/batch-guard";
 import { manualReadingsForRuns, observationsForRuns } from "../weather";
 import type { WeatherReading } from "../weather";
+import { settledAgainStatements } from "../weather/undone-move";
 import { canRetryWeather, canSetConditions } from "./run-conditions";
 import { RUNS_LISTED, monthOf } from "./run-months";
 import type { CutMonth } from "./run-months";
@@ -793,10 +794,13 @@ function isMoveKept(outcome: string): boolean {
  * edited.
  *
  * **A run never carries a time whose weather we lack** (round 26). If the
- * provider cannot answer for the new hour, the start and the status go
- * back to what they were — the old hour's observation is still in the
- * cache, so the old conditions come back with them — and the answer says
- * so, for the runner to try again. The revert only applies while the run
+ * provider cannot answer for the new hour, the start goes back to what it
+ * was — the old hour's observation is still in the cache, so the old
+ * conditions come back with it — and the answer says so, for the runner to
+ * try again. The status goes back too, and with a settled one, in the same
+ * batch, what the hourly cron may have undone while the run was `pending`
+ * at the new start: its copy and its place off Gave up
+ * (`settledAgainStatements`, #2569). The revert only applies while the run
  * is still at the new start and unsettled, so it never undoes a retry of
  * the same correction that got its weather in the meantime. An hour too
  * recent to fetch is not weather we lack but weather not yet asked for
@@ -866,7 +870,9 @@ export async function retimeRun(
   }
   // Put it back, unless a retry settled it meanwhile. For a call that did
   // not move the run, this writes back what was already there.
-  const putBack = await db
+  // batch-unguarded -- the statements after it ask for the run as this puts
+  // it back, so when a retry or another correction came first, they miss too
+  const undo = db
     .update(runs)
     .set({ startedAt: run.startedAt, weatherStatus: run.weatherStatus })
     .where(
@@ -877,6 +883,10 @@ export async function retimeRun(
       ),
     )
     .returning({ id: runs.id });
+  const [putBack] = await db.batch([
+    undo,
+    ...(await settledAgainStatements(db, run)),
+  ]);
   if (putBack.length > 0) return "no-weather";
   // Nothing to put back: a retry settled it at the new start, so the move
   // stood, unless another correction has moved the run since.

@@ -319,7 +319,7 @@ views '3. A runner\'s core flows' {
 
         A write that settles the run is one batch: the status, the run\'s copy of its conditions, and the removal of its Gave up row. A `pending` write is the status alone.
 
-        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. A failed try writes `pending` only while the run is still owed its conditions, so it never undoes another try that settled it. The copy is held to the same hours, so it never replaces the one a later try wrote for the run\'s new time. The Gave up removal lands anyway.
+        **Guard: held to the hours fetched.** The status is written only while the run still starts and lasts as it did when its hours were fetched, so a run retimed meanwhile stays `pending` for the cron. If the move is undone, the run goes back as it was, and a settled one gets its copy and its place off Gave up back in the same batch. A failed try writes `pending` only while the run is still owed its conditions, so it never undoes another try that settled it. The copy is held to the same hours, so it never replaces the one a later try wrote for the run\'s new time. The Gave up removal is held to them too, so a run that had given up is still listed when its move is undone.
       '''
     }
     opt 'some hours had not settled, the provider failed, or the runner\'s day of calls was spent' {

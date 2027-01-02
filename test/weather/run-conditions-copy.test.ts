@@ -7,9 +7,10 @@ import {
   manualConditions,
   weatherObservations,
 } from "../../src/db/schema-weather";
-import { env } from "../../src/env";
+import { env, primaryCoreDb } from "../../src/env";
 import type { WeatherObservation } from "../../src/lib/contracts";
 import { newUlid, type Ulid } from "../../src/lib/ids";
+import { retimeRun } from "../../src/modules/runs/service";
 import {
   attachObservation,
   conditionsForRuns,
@@ -21,7 +22,8 @@ import {
   clearWeatherHalves,
   weatherHalfStatements,
 } from "../../src/modules/weather/run-conditions-copy";
-import { beforeNextWriteBatch } from "../before-write-batch";
+import { beforeNextWriteBatch, beforeWriteBatch } from "../before-write-batch";
+import { gaveUpRow } from "../gave-up-rows";
 import {
   cacheKeyFor,
   upsertRealObservation,
@@ -356,6 +358,149 @@ describe("a copy ready to write when the run is retimed (#2489)", () => {
 
     expect(await copied(runId, "source")).toBe("manual");
   });
+});
+
+/**
+ * A provider that is down, with `meanwhile` landing while the run waits
+ * at its new start.
+ */
+function downWith(meanwhile: () => Promise<unknown>) {
+  vi.spyOn(console, "warn").mockImplementation(nothing);
+  return vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("down"))
+    .mockImplementationOnce(async () => {
+      await meanwhile();
+      throw new Error("down");
+    });
+}
+
+async function runRow(runId: string) {
+  const [run] = await core().select().from(runs).where(eq(runs.id, runId));
+  return run;
+}
+
+describe("a move undone because its new hour has no weather (#2569)", () => {
+  const MOVED = STARTED + 3 * HOUR;
+
+  /**
+  Moves the run to an hour the provider has nothing for.
+  */
+  function moveInVain(runId: Ulid, userId: string) {
+    return retimeRun(primaryCoreDb(), { attach: attachObservation }, userId, {
+      runId,
+      startedAt: MOVED,
+      shownStartedAt: STARTED,
+    });
+  }
+
+  it("keeps a run settled on its start hour alone settled, with the provider still down at the next pass", async () => {
+    const userId = newUlid();
+    // Two hours long, and given up on with only its first hour saved: the
+    // band its runner sets finds that hour's reading.
+    const runId = await insertRun({
+      userId,
+      source: "health",
+      durationS: 2 * HOUR,
+      weatherStatus: "failed",
+    });
+    await cache(0, reading(4));
+    await recordManualObservation(runId, 9);
+    const settled = await copyOf(runId);
+    downWith(() => Promise.resolve());
+
+    expect(await moveInVain(runId, userId)).toBe("no-weather");
+    await retryPendingWeather(nothing);
+
+    expect(settled).toMatchObject({ feelsLikeC: 4 });
+    expect(await copyOf(runId)).toStrictEqual(settled);
+    expect(await runRow(runId)).toMatchObject({
+      startedAt: STARTED,
+      weatherStatus: "attached",
+    });
+    expect(await gaveUpRow("weather", runId)).toBeUndefined();
+  });
+
+  it("gives back at once what the hourly cron cleared and listed while it was moved", async () => {
+    const userId = newUlid();
+    const runId = await insertRun({ userId, source: "health" });
+    await cache(0, reading(4));
+    await attachObservation(runId);
+    const settled = await copyOf(runId);
+    // The run is long past its window, so the pass gives up on it as well.
+    let whileMoved: unknown;
+    downWith(async () => {
+      await retryPendingWeather(nothing);
+      whileMoved = {
+        feelsLike: String(await copied(runId, "feelsLikeC")),
+        listed: await gaveUpRow("weather", runId),
+      };
+    });
+
+    expect(await moveInVain(runId, userId)).toBe("no-weather");
+
+    expect(whileMoved).toMatchObject({
+      feelsLike: "null",
+      listed: { kind: "weather" },
+    });
+    expect(settled).toMatchObject({ feelsLikeC: 4 });
+    expect(await copyOf(runId)).toStrictEqual(settled);
+    expect(await runRow(runId)).toMatchObject({
+      startedAt: STARTED,
+      weatherStatus: "attached",
+    });
+    expect(await gaveUpRow("weather", runId)).toBeUndefined();
+  });
+
+  it("leaves a run that had given up on the Desk's list", async () => {
+    const userId = newUlid();
+    const runId = await insertRun({
+      userId,
+      source: "health",
+      weatherStatus: "pending",
+    });
+    downWith(() => Promise.resolve());
+    await retryPendingWeather(nothing);
+    const listed = await gaveUpRow("weather", runId);
+
+    expect(await moveInVain(runId, userId)).toBe("no-weather");
+
+    expect(listed).toMatchObject({ kind: "weather" });
+    expect(await gaveUpRow("weather", runId)).toStrictEqual(listed);
+    expect(await runRow(runId)).toMatchObject({
+      startedAt: STARTED,
+      weatherStatus: "failed",
+    });
+  });
+
+  it.each([
+    ["at its new start, settled by a retry", MOVED, "attached"],
+    ["at its old start, given up on since", STARTED, "failed"],
+  ] as const)(
+    "writes nothing for a run that is now %s",
+    async (_where, startedAt, weatherStatus) => {
+      const userId = newUlid();
+      const runId = await insertRun({ userId, source: "health" });
+      await cache(0, reading(4));
+      await attachObservation(runId);
+      downWith(async () => {
+        await retryPendingWeather(nothing);
+      });
+      const overtaken = beforeWriteBatch(2, () =>
+        core()
+          .update(runs)
+          .set({ startedAt, weatherStatus })
+          .where(eq(runs.id, runId)),
+      );
+
+      await moveInVain(runId, userId);
+
+      expect(overtaken.fired()).toBe(true);
+      expect(await runRow(runId)).toMatchObject({ startedAt, weatherStatus });
+      await expectNoWeather(runId);
+      expect(await gaveUpRow("weather", runId)).toBeDefined();
+    },
+  );
 });
 
 describe("weatherHalfStatements", () => {

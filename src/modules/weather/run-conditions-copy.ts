@@ -38,8 +38,10 @@ export type SampledTimes = Readonly<{ startedAt: number; durationS: number }>;
  * when the status write runs (design 278). A retime while the provider
  * answered sets the run back to `pending` for its new hours, and the
  * attempt that fetched the old ones must not settle it over that: its
- * write misses, and the hourly cron settles the run for the hours it now
- * has. Nothing to hold to when nothing was fetched.
+ * write misses. When the move stands, the hourly cron settles the run for
+ * the hours it now has. When it is undone, `retimeRun` puts the run back as
+ * it was, a settled one with its copy (#2569).
+ * Nothing to hold to when nothing was fetched.
  */
 export function stillAt(sampled: SampledTimes | undefined): SQL | undefined {
   return sampled === undefined
@@ -64,12 +66,14 @@ export function stillAt(sampled: SampledTimes | undefined): SQL | undefined {
  *
  * With `sampled`, the copy is of those hours, and lands only while the run
  * is still at them (#2489), as the status write beside it does: a run
- * retimed since may have its new hours' copy already.
+ * retimed since may have its new hours' copy already. With `onlyIf`, only
+ * while that holds of the run too.
  */
 export async function weatherHalfStatements(
   db: CoreDb,
   runId: string,
   sampled?: SampledTimes,
+  onlyIf?: SQL,
 ) {
   const [run] = await db
     .select({
@@ -89,7 +93,7 @@ export async function weatherHalfStatements(
   const conditions = derived.get(run.id);
   const half =
     conditions === undefined ? NO_WEATHER : weatherHalfOf(conditions);
-  const stillTheRun = and(eq(runs.id, run.id), stillAt(sampled));
+  const stillTheRun = and(eq(runs.id, run.id), stillAt(sampled), onlyIf);
   return [
     // batch-unguarded -- a run deleted or retimed since the read has no copy to
     // write here, and the status write beside it misses for the same reason

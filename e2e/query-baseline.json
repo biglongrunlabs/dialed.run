@@ -2868,16 +2868,16 @@
     "serverFn:runs/retimeRunFn": {
       "count": 2,
       "statements": {
-        "p50": 18,
-        "max": 21
+        "p50": 21,
+        "max": 23
       },
       "roundTrips": {
-        "p50": 16,
-        "max": 17
+        "p50": 17,
+        "max": 19
       },
       "rowsRead": {
-        "p50": 9,
-        "max": 13
+        "p50": 16,
+        "max": 17
       }
     },
     "serverFn:runs/startFileImport": {
