@@ -48,6 +48,9 @@ button, Delete photo #
 end of listitem, level 1, position 2, set size 2
 end of list
 end of group, Photos
+Add photo
+Add photo
+Photos, # of #
 :day :month #, #:#
 #.# miles
 # minutes # seconds per mile
