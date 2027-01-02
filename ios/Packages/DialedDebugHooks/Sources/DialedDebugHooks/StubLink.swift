@@ -11,6 +11,7 @@
       case .linkNoReads: throw refusal("RATE_LIMITED", retryAfter: "7200")
       case .linkRefused: throw refusal("LINK_DENIED")
       case .linkOffline: throw APIFailure.unreachable
+      case .linkSessionOver: throw try await sessionOver()
       default: scenario.read
       }
     }

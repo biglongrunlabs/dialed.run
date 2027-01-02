@@ -42,5 +42,71 @@
     "component": "TextField",
     "reason": "The field keeps a long address on one line, and gives VoiceOver all of it (owner, 2026-12-28)",
     "issue": 2463
+  },
+  {
+    "screen": "logIn",
+    "state": "log-in-account-closed",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Password",
+    "count": 1,
+    "component": "SecureField",
+    "reason": "The field stays on one line at every text size (owner, 2026-12-31)",
+    "issue": 2463
+  },
+  {
+    "screen": "logIn",
+    "state": "log-in-offline",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Email",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field stays on one line at every text size (owner, 2026-12-31)",
+    "issue": 2463
+  },
+  {
+    "screen": "logIn",
+    "state": "log-in-offline",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Password",
+    "count": 1,
+    "component": "SecureField",
+    "reason": "The field stays on one line at every text size (owner, 2026-12-31)",
+    "issue": 2463
+  },
+  {
+    "screen": "logIn",
+    "state": "log-in-wrong-password",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Email",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field stays on one line at every text size (owner, 2026-12-31)",
+    "issue": 2463
+  },
+  {
+    "screen": "logIn",
+    "state": "log-in-wrong-password",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Password",
+    "count": 1,
+    "component": "SecureField",
+    "reason": "The field stays on one line at every text size (owner, 2026-12-31)",
+    "issue": 2463
+  },
+  {
+    "screen": "logInAgain",
+    "state": "log-in-again",
+    "type": "textClipped",
+    "description": "Text clipped",
+    "label": "Email",
+    "count": 1,
+    "component": "TextField",
+    "reason": "The field stays on one line at every text size (owner, 2026-12-31)",
+    "issue": 2463
   }
 ]

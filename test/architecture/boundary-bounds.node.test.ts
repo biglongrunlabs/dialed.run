@@ -63,7 +63,17 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { hasModifier, pickNodes } from "../../scripts/diagrams/syntax";
 import { isInstrumented } from "./source-text";
+import {
+  declaredBy,
+  lastNameOf,
+  membersReadAt,
+  namesHolding,
+  SourceTree,
+  takenBy,
+  unwrapped,
+} from "./source-tree";
 
 /**
 Builders whose every value has one size, or one of a written-out few.
@@ -656,13 +666,81 @@ function reasonOf(allowance: Allowance): string {
 }
 
 /**
-The files a relative import in `file` names, past any `?raw`-style query.
+Whether a file imports `heldFile`, past any `?raw`-style query, or writes its
+path as a string.
 */
-function importsOf(file: string, code: string): string[] {
-  return Array.from(
-    code.matchAll(/(?:from|import\()\s*"(\.[^"?]*)(?:\?[^"]*)?"/gu),
-    ([, specifier = ""]) => path.join(path.dirname(file), specifier),
+function doesHold(file: ts.SourceFile, heldFile: string): boolean {
+  return (
+    takenBy(file).some(({ from }) => from.split("?", 1)[0] === heldFile) ||
+    pickNodes(file, (node) =>
+      ts.isStringLiteralLike(node) && node.text === heldFile ? node : undefined,
+    ).length > 0
   );
+}
+
+const PARSES = new Set(["parse", "safeParse", "parseAsync", "safeParseAsync"]);
+
+/**
+ * Whether a value is one of `names`, or is made from it by calls and reads:
+ * `name`, `name()`, `name.array()`. What a parse answers with is not.
+ */
+function isMadeFrom(names: ReadonlySet<string>, value: ts.Expression): boolean {
+  let written: ts.Expression | undefined = value;
+  while (written !== undefined) {
+    const at: ts.Expression = unwrapped(written);
+    const name = lastNameOf(at) ?? "";
+    if (names.has(name)) return true;
+    const isStep =
+      ts.isPropertyAccessExpression(at) ||
+      ts.isElementAccessExpression(at) ||
+      ts.isCallExpression(at);
+    written = isStep && !PARSES.has(name) ? at.expression : undefined;
+  }
+  return false;
+}
+
+/**
+How many times a file reaches for the parse of a schema under any of `names`:
+called, handed on uncalled, or taken by a pattern.
+*/
+function parseSites(file: ts.SourceFile, names: ReadonlySet<string>): number {
+  return pickNodes(file, (node) => {
+    const isParse = membersReadAt(node).some(({ name }) => PARSES.has(name));
+    if (!isParse) return;
+    const from =
+      ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)
+        ? node.expression
+        : ts.isVariableDeclaration(node) && node.initializer;
+    return from && isMadeFrom(names, from) ? node : undefined;
+  }).length;
+}
+
+/**
+Whether a file exports any of `names`, by its own statement or a list, or
+exports something by one of them.
+*/
+function doesExport(file: ts.SourceFile, names: ReadonlySet<string>): boolean {
+  return file.statements.some((statement) => {
+    if (ts.isExportAssignment(statement)) {
+      return isMadeFrom(names, statement.expression);
+    }
+    if (ts.isExportDeclaration(statement)) {
+      const list = statement.exportClause;
+      return (
+        list !== undefined &&
+        ts.isNamedExports(list) &&
+        list.elements.some((element) =>
+          [element.name, element.propertyName].some(
+            (name) => name !== undefined && names.has(name.text),
+          ),
+        )
+      );
+    }
+    return (
+      hasModifier(statement, ts.SyntaxKind.ExportKeyword) &&
+      declaredBy(statement).some(([name]) => names.has(name))
+    );
+  });
 }
 
 /**
@@ -672,36 +750,27 @@ function importsOf(file: string, code: string): string[] {
 function heldFileProblems(
   row: string,
   heldFile: string,
-  readers: readonly (readonly [string, string])[],
+  readers: SourceTree,
   isPresent: (file: string) => boolean,
 ): string[] {
   const [schemaFile = "", key = ""] = row.split(" ", 2);
-  const [name = ""] = key.split(".", 1);
-  const code = readers.find(([file]) => file === schemaFile)?.[1] ?? "";
-  const problems: string[] = [];
-  if (!isPresent(heldFile)) problems.push(`${heldFile} does not exist`);
-  const isHeld = readers.some(
-    ([file, text]) =>
-      importsOf(file, text).includes(heldFile) ||
-      text.includes(`"${heldFile}"`),
-  );
-  if (!isHeld) {
-    problems.push(`nothing imports ${heldFile} or reads it by its path`);
-  }
-  const exported = new RegExp(
-    String.raw`\bexport\s+(?:const|let|var|function)\s+${name}\b|\bexport\s*\{[^}]*\b${name}\b`,
-    "u",
-  );
-  if (exported.test(code)) problems.push(`${name} is exported`);
-  const parses = new RegExp(
-    String.raw`\b${name}\s*\.\s*(?:safeP|p)arse(?:Async)?\s*\(`,
-    "u",
-  );
-  // Split at each parse: more than two pieces is more than one site.
-  if (code.split(parses).length > 2) {
-    problems.push(`${name} is parsed at more than one site`);
-  }
-  return problems;
+  const [segment = ""] = key.split(".", 1);
+  // A function that builds the schema is keyed as `name()`.
+  const name = segment.replace(/\(\)$/u, "");
+  const file = readers.file(schemaFile);
+  if (file === undefined) return [`${schemaFile} is not a file this reads`];
+  const names = namesHolding(file, name);
+  const isHeld = readers
+    .naming(path.basename(heldFile))
+    .some((reader) => doesHold(reader, heldFile));
+  return [
+    ...(isPresent(heldFile) ? [] : [`${heldFile} does not exist`]),
+    ...(isHeld ? [] : [`nothing imports ${heldFile} or reads it by its path`]),
+    ...(doesExport(file, names) ? [`${name} is exported`] : []),
+    ...(parseSites(file, names) > 1
+      ? [`${name} is parsed at more than one site`]
+      : []),
+  ];
 }
 
 /**
@@ -781,18 +850,22 @@ const LEAVES = SOURCES.flatMap(([file, code]) =>
 /**
 The files that may hold a held file: every module in `src`, `e2e` and `scripts`.
 */
-const READERS = ["src", "e2e", "scripts"].flatMap((root) =>
-  readdirSync(root, { recursive: true, withFileTypes: true })
-    .filter(
-      (entry) =>
-        entry.isFile() &&
-        /\.(?:tsx?|mjs)$/u.test(entry.name) &&
-        !entry.parentPath.includes("node_modules"),
-    )
-    .map((entry) => {
-      const at = path.join(entry.parentPath, entry.name);
-      return [at, readFileSync(at, "utf8")] as const;
-    }),
+const READERS = new SourceTree(
+  Object.fromEntries(
+    ["src", "e2e", "scripts"].flatMap((root) =>
+      readdirSync(root, { recursive: true, withFileTypes: true })
+        .filter(
+          (entry) =>
+            entry.isFile() &&
+            /\.(?:tsx?|mjs)$/u.test(entry.name) &&
+            !entry.parentPath.includes("node_modules"),
+        )
+        .map((entry) => {
+          const at = path.join(entry.parentPath, entry.name);
+          return [at, readFileSync(at, "utf8")] as const;
+        }),
+    ),
+  ),
 );
 
 describe("every zod schema states its sizes where it is built", () => {
@@ -1297,63 +1370,126 @@ describe("the checker", () => {
   });
 
   describe("a held file", () => {
-    const schema = [
-      "src/a/list.ts",
-      'import raw from "../list.json?raw";\nconst listSchema = z.array(z.string());\nexport function list() { return listSchema.parse(JSON.parse(raw)); }',
-    ] as const;
-    const row = "src/a/list.ts listSchema";
+    const at = "src/a/list.ts";
+    const row = `${at} listSchema`;
+    const schema =
+      'import raw from "../list.json?raw";\nconst listSchema = z.array(z.string());\nexport function list() { return listSchema.parse(JSON.parse(raw)); }';
+
+    function problemsOf(
+      code: string,
+      heldFile: string,
+      others: Readonly<Record<string, string>>,
+    ): string[] {
+      const readers = new SourceTree({ [at]: code, ...others });
+      return heldFileProblems(row, heldFile, readers, isAlwaysThere);
+    }
+
+    function ownProblems(code: string): string[] {
+      return problemsOf(code, "src/list.json", {});
+    }
+
+    function builtProblems(code: string): string[] {
+      return heldFileProblems(
+        `${row}()`,
+        "src/list.json",
+        new SourceTree({ [at]: code }),
+        isAlwaysThere,
+      );
+    }
 
     it("holds for a private schema parsed once, over a file an import bundles", () => {
+      expect(ownProblems(schema)).toEqual([]);
       expect(
-        heldFileProblems(row, "src/list.json", [schema], isAlwaysThere),
+        ownProblems(schema.replace("../list.json?raw", "@/list.json?raw")),
       ).toEqual([]);
     });
 
     it("holds for a file read by its literal path", () => {
-      const reader = [
-        "e2e/teardown.ts",
-        'readFileSync("e2e/baseline.json", "utf8")',
-      ] as const;
       expect(
-        heldFileProblems(
-          row,
-          "e2e/baseline.json",
-          [schema, reader],
-          isAlwaysThere,
-        ),
+        problemsOf(schema, "e2e/baseline.json", {
+          "e2e/teardown.ts": 'readFileSync("e2e/baseline.json", "utf8")',
+        }),
       ).toEqual([]);
     });
 
     it("refuses a file nothing imports or reads, and one that is not there", () => {
       expect(
-        heldFileProblems(row, "src/other.json", [schema], () => false),
+        heldFileProblems(
+          row,
+          "src/other.json",
+          new SourceTree({ [at]: schema }),
+          () => false,
+        ),
       ).toEqual([
         "src/other.json does not exist",
         "nothing imports src/other.json or reads it by its path",
       ]);
     });
 
-    it("refuses a schema another file could parse, or this one parses twice", () => {
-      const exported = [
-        schema[0],
-        schema[1].replace("const listSchema", "export const listSchema"),
-      ] as const;
-      const named = [
-        schema[0],
-        `${schema[1]}\nexport { listSchema };`,
-      ] as const;
-      const twice = [
-        schema[0],
-        `${schema[1]}\nconst again = listSchema.safeParse([]);`,
-      ] as const;
+    it("refuses a file only a comment imports or names", () => {
       expect(
-        [exported, named, twice].map((file) =>
-          heldFileProblems(row, "src/list.json", [file], isAlwaysThere),
+        problemsOf(schema, "src/other.json", {
+          "src/b.ts":
+            '// import other from "./other.json";\n// reads "src/other.json"\nexport {};',
+        }),
+      ).toEqual(["nothing imports src/other.json or reads it by its path"]);
+    });
+
+    it("refuses a row whose file it does not read", () => {
+      expect(
+        heldFileProblems(
+          row,
+          "src/list.json",
+          new SourceTree({}),
+          isAlwaysThere,
         ),
-      ).toEqual([
-        ["listSchema is exported"],
-        ["listSchema is exported"],
-        ["listSchema is parsed at more than one site"],
+      ).toEqual([`${at} is not a file this reads`]);
+    });
+
+    it.each([
+      schema.replace("const listSchema", "export const listSchema"),
+      schema.replace("const listSchema", "export const first = 1, listSchema"),
+      `${schema}\nexport { listSchema };`,
+      `${schema}\nexport { listSchema as other };`,
+      `${schema}\nexport default listSchema;`,
+      `${schema}\nexport const other = listSchema;`,
+      `${schema}\nconst other = listSchema;\nexport { other };`,
+    ])("refuses a schema another file could parse: %s", (code) => {
+      expect(ownProblems(code)).toEqual(["listSchema is exported"]);
+    });
+
+    it.each([
+      "listSchema.safeParse([]);",
+      "listSchema\n  .parseAsync([]);",
+      'listSchema["parse"]([]);',
+      "listSchema!.parse([]);",
+      "listSchema.array().parse([]);",
+      "[[]].map(listSchema.parse);",
+      "const { safeParse } = listSchema;",
+      "const other = listSchema;\nother.parse([]);",
+    ])("refuses a schema this file parses again: %s", (again) => {
+      expect(ownProblems(`${schema}\n${again}`)).toEqual([
+        "listSchema is parsed at more than one site",
+      ]);
+    });
+
+    it("counts one parse for what is read off its answer, and none in a comment", () => {
+      expect(
+        ownProblems(
+          schema.replace(
+            "JSON.parse(raw))",
+            "JSON.parse(raw)).map((one) => other.parse(one)) // listSchema.parse(raw)\n",
+          ),
+        ),
+      ).toEqual([]);
+    });
+
+    it("reads a schema a function builds", () => {
+      const built =
+        'import raw from "../list.json?raw";\nfunction listSchema() { return z.array(z.string()); }\nlistSchema().parse(raw);';
+      expect(builtProblems(built)).toEqual([]);
+      expect(builtProblems(`${built}\nlistSchema().parse([]);`)).toEqual([
+        "listSchema is parsed at more than one site",
       ]);
     });
   });

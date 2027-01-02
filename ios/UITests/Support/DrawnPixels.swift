@@ -47,6 +47,22 @@ extension AppPage {
     return least < 100
   }
 
+  /// Whether nothing is drawn in the outer `margin` points of `element`, but for
+  /// its fill. The outermost two and the corners are not looked at: they are its
+  /// edge.
+  func isPlain(around element: XCUIElement, margin: Int) -> Bool {
+    let image = element.screenshot().image
+    let width = Int(image.size.width), height = Int(image.size.height)
+    let depths = 2 ..< margin, across = 8 ..< width - 8, down = 8 ..< height - 8
+    let places = depths.flatMap { depth in
+      across.flatMap { [CGPoint(x: $0, y: depth), CGPoint(x: $0, y: height - 1 - depth)] }
+        + down.flatMap { [CGPoint(x: depth, y: $0), CGPoint(x: width - 1 - depth, y: $0)] }
+    }
+    let shades = places.compactMap { pixel(of: image, at: $0).map { Int($0[1]) } }
+    guard shades.count == places.count, let least = shades.min(), let most = shades.max() else { return false }
+    return most - least < 40
+  }
+
   /// The four bytes of a pixel, one of which is always 255.
   private func pixel(of image: UIImage, at point: CGPoint) -> [UInt8]? {
     let format = UIGraphicsImageRendererFormat()

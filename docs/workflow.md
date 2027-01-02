@@ -67,7 +67,12 @@ hold all of them, and the checkout's parent folder holds only repos.
   with its size. It keeps edits, local settings and the lane's simulator,
   and refuses while a process runs in the worktree. Demo videos, test and
   mutation reports and transcripts are listed as kept; `--results` removes
-  them, once nothing in them is still needed. `npm ci` and the next build bring it back.
+  them, once nothing in them is still needed.
+  `npm run worktrees:install` and the next build bring back what went.
+- **Installing** (design 526): a new worktree gets its `node_modules` from
+  `npm run worktrees:install`. It clones those of a worktree that has the
+  same install, for about 20 MB of disk, and runs `npm ci` when none has.
+  After the lockfile changes, run `npm ci` as before.
 - **iOS lanes** (design 388): after making the worktree, run
   `ios/scripts/lane-up <lane>`. It gives the worktree its own simulator and
   ports, in `ios/.derived/lane.env`; `ios/scripts/lane-env start` runs the
@@ -82,7 +87,7 @@ git worktree add .claude/worktrees/lane-101 -b lane/101-closet
 git worktree add .claude/worktrees/lane-102 -b lane/102-runs
 git worktree add .claude/worktrees/lane-103 -b lane/103-weather
 git worktree add .claude/worktrees/lane-104 -b lane/104-feed
-# each worktree: npm install, then open Claude Code in it
+# each worktree: npm run worktrees:install, then open Claude Code in it
 # lanes 105 (onboarding) and 107 (product intelligence) start after 101 merges:
 git worktree add .claude/worktrees/lane-105 -b lane/105-onboarding
 git worktree add .claude/worktrees/lane-107 -b lane/107-product-intel
