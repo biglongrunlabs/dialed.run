@@ -28,8 +28,8 @@ final class FeedJourneyTests: XCTestCase {
     XCTAssertTrue(earlier.waitForExistence(timeout: .change), "the run shared first")
     keepScreenshot(of: app, "the feed, further down")
 
-    // Two more runners share a run now, which only a second read can show.
-    _ = try await seed.seed("following-feed", for: account)
+    // One more runner shares a run now, which only a second read can show.
+    _ = try await seed.seed("followed-run", for: account)
     app.move("a flick down") { app.swipeDown(velocity: .fast) }
     // A swipe is too short: the feed springs back and reads nothing.
     app.move("a pull down") {

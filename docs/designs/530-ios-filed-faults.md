@@ -51,7 +51,7 @@ first friends build.
   drawn only where there are two or more. A photo sent by Try again says the
   same "added" sentence. When an upload ends after the screen has closed, the
   closet is read again.
-- **#2270b.** The journey shares more runners' runs between the first read
+- **#2270b.** The journey shares one more runner's run between the first read
   and the pull, and expects it at the top.
 
 ## Contract touches
