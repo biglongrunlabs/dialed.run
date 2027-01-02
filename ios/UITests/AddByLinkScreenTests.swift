@@ -101,7 +101,7 @@ final class AddByLinkScreenTests: XCTestCase {
   @MainActor
   func testACategoryWithOneTypeAsksForNone() {
     let page = paste(in: "linkMissed")
-    let type = page.app.staticTexts["Type"].firstMatch
+    let type = page.heading("Type")
     expect(type, "the type of a top")
     page.button("Category").tapAtRest()
     page.button("Gloves").tapAtRest()

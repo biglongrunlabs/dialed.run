@@ -128,13 +128,12 @@ final class CallScreenTests: XCTestCase {
     expect(page.heading("Wear this"), "the verb")
     page.button("Race").tapAtRest()
     for side in ["[", "]"] {
-      let drawn = page.app.staticTexts.matching(identifier: side)
-      expect(drawn.firstMatch, "a \(side)")
-      for bracket in drawn.allElementsBoundByIndex {
+      expect(page.text(containing: side), "a \(side)")
+      for bracket in page.texts(side) {
         XCTAssertTrue(page.app.frame.contains(bracket.frame), "\(side) is whole: \(bracket.frame)")
       }
     }
-    let (opening, closing) = (page.app.staticTexts["["].firstMatch, page.app.staticTexts["]"].firstMatch)
+    let (opening, closing) = (page.text(containing: "["), page.text(containing: "]"))
     XCTAssertGreaterThan(closing.frame.minY, opening.frame.maxY, "it closes on the last line")
     page.bringToTheMiddle(opening)
     keepScreenshot(of: page.app, "call, asking again, largest text")
