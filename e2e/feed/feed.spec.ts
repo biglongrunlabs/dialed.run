@@ -4,8 +4,8 @@
  * row (round 35 #53b) and with HIDDEN WHILE WE CHECK on D (FEED-6, D-67;
  * round 28 #6, round 29 #4), posts divided by a hairline, not a gutter
  * (round 40 C5b), a runner taking back their own entry — one photo by the
- * remove glyph on it, then the whole entry from under YOURS (task 128 ·
- * SAF-3; round 27 #26) — `/feed/u/old` saying the runner changed their
+ * remove glyph on it, another added in its place (Round 74 · 441), then the
+ * whole entry from under YOURS (task 128 · SAF-3; round 27 #26) — `/feed/u/old` saying the runner changed their
  * name (FEED-10) and a never-held `/feed/u/<handle>` saying "This runner
  * isn't here." (round 28 #11), and the shell at both widths (task 115).
  * Show more reaching the 21st kit past the first page (#1355). The
@@ -14,6 +14,8 @@
  * Each test seeds the rows it reads, with ids it generated, and removes
  * exactly those: the feed account is the journey's too.
  */
+import { readFile } from "node:fs/promises";
+
 import { eq, inArray } from "drizzle-orm";
 
 import {
@@ -114,6 +116,24 @@ async function seedOwnEntry(
     );
   });
   return entryId;
+}
+
+/**
+ * What an upload through the page left on the entry, for the clean-up: the
+ * ids of its photos, and the keys they were sent under.
+ */
+async function uploadedTo(entryId: string): Promise<string[]> {
+  const sent = await withLocalDb(({ core }) =>
+    core
+      .select({ id: entryPhotos.id, key: idempotencyKeys.idempotencyKey })
+      .from(entryPhotos)
+      .innerJoin(
+        idempotencyKeys,
+        eq(idempotencyKeys.targetId, entryPhotos.photoKey),
+      )
+      .where(eq(entryPhotos.entryId, entryId)),
+  );
+  return sent.flatMap(({ id, key }) => [id, key]);
 }
 
 test("your own entry under review is marked to you: on the card, on G, on D", async ({
@@ -247,7 +267,7 @@ test("Show more reaches the kits past the first page (#1355)", async ({
   await expect(page.getByText("That's everyone you follow")).toBeFocused();
 });
 
-test("your own entry: take back one photo, then the whole entry", async ({
+test("your own entry: take back one photo, add another, then the whole entry", async ({
   page,
 }) => {
   const rows = seededHere();
@@ -276,6 +296,40 @@ test("your own entry: take back one photo, then the whole entry", async ({
   await expect(
     page.getByRole("button", { name: "Delete photo 1" }),
   ).toBeFocused();
+
+  // Another in its place, on the run since it was saved (Round 74 · 441):
+  // through the blur, which says who will see it, and on to the server.
+  await expect(page.getByText("Photos · 1 of 4")).toBeVisible();
+  await page
+    .locator('[data-part="photos-foot"] input[type="file"]')
+    .setInputFiles({
+      name: "kit.jpg",
+      mimeType: "image/jpeg",
+      buffer: await readFile("test/fixtures/sample-photo.bin"),
+    });
+  const blur = page.getByRole("dialog", { name: "Check the blur" });
+  await expect(
+    blur.getByText(
+      "This run is shared. Runners see the photo once it's checked.",
+    ),
+  ).toBeVisible({ timeout: 20_000 });
+  await blur
+    .getByRole("button", { name: "Use this photo" })
+    .click({ timeout: 20_000 });
+  await expect(page.getByText("Photos · 2 of 4")).toBeVisible({
+    timeout: 20_000,
+  });
+  rows.photos.push(...(await uploadedTo(ownEntryId)));
+  await expect(
+    page.getByRole("status").getByText("Photo added."),
+  ).toBeAttached();
+  await expect(page.getByLabel("Add photo")).toBeFocused();
+  // There is no classifier here, so nothing has checked it: the tag stays,
+  // on this photo alone.
+  await expect(page.locator('[data-part="photo-checking"]')).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Delete photo 2" }),
+  ).toBeVisible();
 
   // …or the whole entry, from the foot under YOURS.
   await page.getByRole("button", { name: "Delete this kit" }).click();
