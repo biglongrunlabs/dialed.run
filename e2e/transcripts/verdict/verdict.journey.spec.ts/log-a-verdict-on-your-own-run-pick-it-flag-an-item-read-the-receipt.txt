@@ -32,6 +32,12 @@ link, Back to feed
 heading, Your run, level 1
 Seen by
 Shared
+Add photo
+Add photo, Flat on the floor works best.
+Photos, # of #
+paragraph
+Flat on the floor works best.
+end of paragraph
 :day :month #, #:#
 #.# miles
 # minutes # seconds per mile

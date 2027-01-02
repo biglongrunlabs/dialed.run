@@ -7,6 +7,12 @@ Notifications, # run needs a verdict
 end of link, Notifications, # run needs a verdict
 Seen by
 Private
+Add photo
+Add photo, Flat on the floor works best.
+Photos, # of #
+paragraph
+Flat on the floor works best.
+end of paragraph
 :day :month #, #:#
 #.# miles
 # minutes # seconds per mile
