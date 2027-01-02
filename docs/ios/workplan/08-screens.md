@@ -6,10 +6,10 @@ This file says which of the web's screens the iOS app builds natively, which sta
 
 | id       | title                                        | status | cut     | phase |
 | -------- | -------------------------------------------- | ------ | ------- | ----- |
-| FEAT-01  | Screen ledger and ownership gate             | partly | friends | P7    |
-| FEAT-02a | Sign in, root gates and tab shell            | open   | friends | P7    |
+| FEAT-01  | Screen ledger and ownership gate             | done   | friends | P7    |
+| FEAT-02a | Sign in, root gates and tab shell            | partly | friends | P7    |
 | FEAT-02b | Sign-up, access and account gates            | open   | ios-v1  | P8    |
-| FEAT-03a | Closet: browse and add by link               | open   | friends | P7    |
+| FEAT-03a | Closet: browse and add by link               | done   | friends | P7    |
 | FEAT-03b | Closet: the full form, bulk paste and edits  | open   | ios-v1  | P8    |
 | FEAT-04a | Health intake screens                        | open   | friends | P7    |
 | FEAT-04b | Manual entry, file import and the runs list  | open   | ios-v1  | P8    |
@@ -21,7 +21,7 @@ This file says which of the web's screens the iOS app builds natively, which sta
 | FEAT-07a | Feed, read-only                              | open   | friends | P7    |
 | FEAT-07b | Social actions and people                    | open   | ios-v1  | P8    |
 | FEAT-08  | Safety and notifications                     | open   | ios-v1  | P8    |
-| FEAT-09a | The Call                                     | open   | friends | P7    |
+| FEAT-09a | The Call                                     | done   | friends | P7    |
 | FEAT-09b | Onboarding and settings                      | open   | ios-v1  | P8    |
 | FEAT-10  | Offline end to end                           | open   | ios-v1  | P8    |
 | FEAT-11  | Links and hand-offs                          | open   | ios-v1  | P8    |
@@ -241,7 +241,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 
 ### FEAT-01 Screen ledger and ownership gate
 
-- **Status:** partly (design 401: step 6, the build's read, waits for FEAT-02a's hand-off helper). **Cut:** friends. **Phase:** P7.
+- **Status:** done (designs 401 and 428). Step 6 differs: the app's list of web pages (`WebPage`) is written by hand, and the test holds it to the ledger. **Cut:** friends. **Phase:** P7.
 - **Goal:** The tables in Screens exist as a checked-in ledger that a test pins against `src/routes/` and that the iOS build reads to know, per cut, which screens are native and which open the web.
 - **Paths:** `ios/parity/screens.json` (new); `test/architecture/ios-screens.node.test.ts`, in the root Vitest suite.
 - **Depends on:** REPO-01 (`ios/` exists and web tools ignore it).
@@ -258,7 +258,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 
 ### FEAT-02a Sign in, root gates and tab shell
 
-- **Status:** open. **Cut:** friends. **Phase:** P7.
+- **Status:** partly (design 428). Sign out is for this iPhone only (#2583). **Cut:** friends. **Phase:** P7.
 - **Goal:** A friend signs in with email and password, passes the gates, reaches the tabs, and keeps a draft through a lapsed session; every screen the build lacks opens the web.
 - **Paths:** `ios/App/`, `ios/Packages/Features/Auth`, `ios/Packages/Features/Gates` and their `FeatureUI` pairs, the web hand-off helper (all new).
 - **Depends on:** FEAT-01; the session operations (API-08a: the sessions branch, `feat/ios-api-sessions`, #1799: bearer sign-in, sign-out and `GET /v1/session`); `GET /v1/meta` (on main); the gate-reading operation from `02-api.md` (API-11a); PLAT-13 (Keychain and API client); DES-12, DES-13 (form primitives, sheets, shell).
@@ -285,7 +285,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 
 ### FEAT-03a Closet: browse and add by link
 
-- **Status:** open. **Cut:** friends. **Phase:** P7.
+- **Status:** done. **Cut:** friends. **Phase:** P7.
 - **Goal:** A friend browses the closet, opens a piece, adds one piece by pasting its link, and adds, replaces or removes a piece's photo.
 - **Paths:** `ios/Packages/DialedClosetStore`, `ios/Packages/Features/Closet`, `ios/Packages/FeatureUI/Closet` (new).
 - **Depends on:** FEAT-01; the closet read operations on the app session (API-10; `GET /v1/pieces` and `GET /v1/pieces/:pieceId` exist on main for API tokens only) and the add-by-link operations (API-12a), from `02-api.md`; FEAT-05a (image loader, through its protocol); PLAT-14 (band labels); DES-11 to DES-13. For the last step alone: API-12c (the piece's photo operations) and FEAT-05c (photo pick and blur editor).
@@ -435,7 +435,7 @@ The package layout is `06-repo.md`'s: a feature owns `ios/Packages/Features/<Fea
 
 ### FEAT-09a The Call
 
-- **Status:** open. **Cut:** friends. **Phase:** P7.
+- **Status:** done (design 430). **Cut:** friends. **Phase:** P7.
 - **Goal:** The Call tab mirrors what the web's Call shows when the friends build ships.
 - **Paths:** `ios/Packages/Features/Call`, `ios/Packages/FeatureUI/Call` (new).
 - **Depends on:** FEAT-01, FEAT-02a; the Call operation over `callTabQuery` in `02-api.md` (API-12a); PLAT-14.
