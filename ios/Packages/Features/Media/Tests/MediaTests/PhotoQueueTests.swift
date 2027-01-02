@@ -283,3 +283,71 @@ final class PhotoQueueTests {
     #expect(!refusal.isUnfinished)
   }
 }
+
+extension PhotoQueueTests {
+  @Test func `what a kit's screen says counts the photos still here`() async throws {
+    let queue = try await filled(3)
+    #expect(queue.kitMessage == nil)
+    answer(nil, APIFailure.unreachable)
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(queue.kitMessage == """
+    2 photos didn't upload. Your kit is attached — press Next to try again, or remove them to go on.
+    """)
+    queue.remove("K2")
+    #expect(queue.kitMessage == """
+    The photo didn't upload. Your kit is attached — press Next to try again, or remove the photo to go on.
+    """)
+    queue.remove("K3")
+    #expect(queue.kitMessage == nil)
+  }
+
+  @Test func `what a kit's screen says of a refusal is why, and how to go on`() async throws {
+    let queue = try await filled(1)
+    answer(refused("PAYLOAD_TOO_LARGE"))
+    _ = await queue.send(to: .kit(id: "E1"))
+    #expect(queue.kitMessage == """
+    That photo is over 10 MB. Pick a smaller one. Your kit is attached. To go on, remove any photo \
+    still here and press Next.
+    """)
+  }
+
+  @Test func `what the app's root says is not said on a kit's screen too`() async throws {
+    let queue = try await filled(1)
+    answer(refused("TERMS_NOT_ACCEPTED"))
+    _ = await queue.send(to: .kit(id: "E1"))
+    #expect(queue.kitMessage == CopyKey.photo(.kitWithoutOne).text)
+  }
+}
+
+extension PhotoQueueTests {
+  @Test func `photos that are on the kit already count`() async throws {
+    let queue = try await filled(4)
+    answer(nil, nil, nil, APIFailure.unreachable)
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(queue.sent == 3)
+    // There is room for the one that did not go, or for another in its place.
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.photos.map(\.id) == ["K5"])
+    #expect(await queue.send(to: .kit(id: "E1")))
+    #expect(queue.sent == 4)
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.photos.isEmpty)
+  }
+
+  @Test func `a piece's photo is replaced also once it went`() async throws {
+    let queue = try await filled(1, limit: 1)
+    #expect(await queue.send(to: .piece(id: "P1")))
+    #expect(queue.sent == 0)
+    try await queue.add(PhotoLab().blurred())
+    #expect(queue.photos.map(\.id) == ["K2"])
+  }
+
+  @Test func `discarded while one is on its way, the others stay`() async throws {
+    let queue = try await filled(3)
+    uploads.state.withLock { $0.during = { await queue.discard() } }
+    #expect(await !queue.send(to: .kit(id: "E1")))
+    #expect(sent == ["K1:1"])
+    #expect(queue.photos.map(\.id) == ["K2", "K3"])
+    #expect(queue.refusal == nil && !queue.isSending)
+  }
+}

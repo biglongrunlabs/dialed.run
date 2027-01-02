@@ -61,6 +61,7 @@
       case .newTerms: .needsTerms
       case .leaving: .leaving
       case .linkNewTerms: adds.count > 0 && gates.add() == 1 ? .needsTerms : .open
+      case .logPhotoNewTerms: sends.count > 0 && gates.add() == 1 ? .needsTerms : .open
       default: .open
       }
     }

@@ -72,13 +72,19 @@ public final class Drafts {
   /// A form is on screen, and whether it holds something now. `giveUp` is what
   /// its own Discard does, besides closing it.
   public func hold(_ hold: DraftHold, hasWork: Bool, giveUp: @escaping () -> Void = {}) {
+    update(hold, hasWork: hasWork, giveUp: giveUp)
+    if !places.contains(where: { $0.hold === hold }) {
+      places.append(Place(hold: hold))
+    }
+  }
+
+  /// What a form holds changed. One that is covered, and so has left, does not
+  /// come back in front.
+  public func update(_ hold: DraftHold, hasWork: Bool, giveUp: @escaping () -> Void) {
     hold.hasWork = hasWork
     hold.giveUp = giveUp
     // Also tells whoever watches `isHeld`.
     places.removeAll { $0.hold == nil }
-    if !places.contains(where: { $0.hold === hold }) {
-      places.append(Place(hold: hold))
-    }
   }
 
   /// A form went away. One that is only covered has not.

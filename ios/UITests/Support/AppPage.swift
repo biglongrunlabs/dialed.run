@@ -1,3 +1,4 @@
+import DialedDomain
 import XCTest
 
 /// The app on one of its screens: the one place that says how a screen's
@@ -62,6 +63,28 @@ struct AppPage {
       app.swipeUp()
     }
     return element.isHittable
+  }
+
+  /// Scrolls up as far as it goes, for `checkScreen` on a page that scrolled
+  /// itself. Where such a page rests, a bar can cut through a line, and the
+  /// audit calls what is left of it text that the tree does not have. Not for a
+  /// page that is pulled down to load again, or a sheet, which would close.
+  func goToTheTop(of screen: ScreenID, file: StaticString = #filePath, line: UInt = #line) {
+    do {
+      let scroller = try XCTUnwrap(app.scroller(of: screen.rawValue), file: file, line: line)
+      var last = try app.settled()
+      for _ in 0 ..< 10 {
+        scroller.drag(from: 0.2, to: 0.8)
+        let now = try app.settled()
+        if now == last {
+          return
+        }
+        last = now
+      }
+      XCTFail("\(screen.rawValue) has no top", file: file, line: line)
+    } catch {
+      XCTFail("\(screen.rawValue): \(error)", file: file, line: line)
+    }
   }
 
   /// Scrolls down until no bar is over a text, and answers where it then is.

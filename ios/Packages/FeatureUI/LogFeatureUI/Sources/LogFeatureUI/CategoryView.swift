@@ -19,7 +19,7 @@ struct CategoryView: View {
         list(of: group)
       }
     }
-    .holdsDraft(model.closeQuestion)
+    .holdsDraft(model.closeQuestion, giveUp: model.discard)
     .searchable(text: $search, prompt: CopyKey.log(.search).text)
     .onAppear {
       isFiltered = model.options.conditions != nil && (group?.matches ?? 0) > 0

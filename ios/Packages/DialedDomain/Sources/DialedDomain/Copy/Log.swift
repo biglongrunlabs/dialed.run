@@ -44,6 +44,8 @@ public enum LogCopy: String, CaseIterable, Sendable {
   case kitNext = "Next — did it work?"
   case attaching = "Attaching"
   case nothingAttached = "Nothing attached"
+  /// The kit is on, and a change of it is not.
+  case notSaved = "Not saved"
   case notNow = "Not now — leave it in the queue."
 
   // The verdict.

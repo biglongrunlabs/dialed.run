@@ -43,6 +43,11 @@ button, All Outer
 text, All
 button, Hands / head, :n
 button, Shoes, :n
+text, Photos, :n of :n
+button, Add photo
+button
+text, Add photo
+text, Flat on the floor works best.
 button, Next — did it work?
 text, NEXT — DID IT WORK?
 button, Not now — leave it in the queue.
